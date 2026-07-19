@@ -151,23 +151,29 @@ export async function batchSuspendTabs(ids: number[]): Promise<void> {
 export async function groupTab(id: number, groupId: number) {
   await browser.runtime.sendMessage({
     action: 'hub.tab.group',
-    tab_id: id,
-    group_id: groupId,
+    payload: {
+      tab_id: id,
+      group_id: groupId,
+    },
   });
 }
 
 export async function batchGroupTabs(ids: number[], groupId: number) {
   await browser.runtime.sendMessage({
     action: 'hub.tab.group_batch',
-    tab_ids: ids,
-    group_id: groupId,
+    payload: {
+      tab_ids: ids,
+      group_id: groupId,
+    },
   });
 }
 
 export async function ungroupTab(id: number) {
   await browser.runtime.sendMessage({
     action: 'hub.tab.ungroup',
-    tab_id: id,
+    payload: {
+      tab_id: id,
+    },
   });
 }
 
