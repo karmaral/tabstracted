@@ -303,6 +303,7 @@ export function deleteWorkspace(id: string) {
 	});
 }
 
+/** Closes the workspace's window, it stays saved. */
 export function deactivateWorkspace(id: string) {
 	browser.runtime.sendMessage({
 		action: 'hub.workspace.deactivate',

@@ -1,21 +1,31 @@
-import type { MenuOption } from '@/types';
+import type { MenuOption } from '$types';
 
 const options: MenuOption[] = [
   {
+    id: 'switch_to',
     type: 'entry',
     label: 'Switch to',
   },
   {
-    type: 'entry',
-    label: 'Open',
-  },
-  {
+    id: 'open_new_window',
     type: 'entry',
     label: 'Open (new window)',
   },
   {
+    id: 'rename',
     type: 'entry',
-    label: 'Close',
+    label: 'Rename',
+  },
+  {
+    id: 'close',
+    type: 'entry',
+    label: 'Close window',
+  },
+  { type: 'separator' },
+  {
+    id: 'delete',
+    type: 'entry',
+    label: 'Delete',
   },
 ];
 

@@ -22,6 +22,15 @@ export interface RegistryModule {
   getCandidates(windowId: number): WorkspaceCandidate[];
   saveNew(windowId: number, title?: string): Promise<void>;
   rename(guid: GUID, title: string): Promise<void>;
+  /** The window a workspace is open in. */
+  findWindow(guid: GUID): number | null;
+  focus(guid: GUID): Promise<void>;
+  /** Opens it in a new window, or focuses the one it's already in. */
+  open(guid: GUID): Promise<void>;
+  /** Closes its window. The workspace stays saved. */
+  close(guid: GUID): Promise<void>;
+  /** Deletes the saved workspace. Its window stays open. */
+  remove(guid: GUID): Promise<void>;
   /** Links the window to one of its candidates, or to none with `null`. */
   resolveCandidates(windowId: number, guid: GUID | null): Promise<void>;
   /** Saves the window's workspace once its tabs stop changing. */

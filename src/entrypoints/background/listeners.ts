@@ -182,12 +182,24 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
     case 'hub.workspace.open':
       break;
     case 'hub.workspace.open_new_window':
+      await registry.ready();
+      await registry.open(payload.workspace_id);
+      response = true;
       break;
     case 'hub.workspace.delete':
+      await registry.ready();
+      await registry.remove(payload.workspace_id);
+      response = true;
       break;
     case 'hub.workspace.deactivate':
+      await registry.ready();
+      await registry.close(payload.workspace_id);
+      response = true;
       break;
     case 'hub.workspace.switch_to':
+      await registry.ready();
+      await registry.focus(payload.workspace_id);
+      response = true;
       break;
     case 'hub.workspace.rename':
       await registry.ready();

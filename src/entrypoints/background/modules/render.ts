@@ -27,6 +27,7 @@ const render: RenderModule = {
     return registry.list().map((w) => ({
       guid: w.guid,
       title: w.title,
+      window_id: registry.findWindow(w.guid),
       tabs: workspaceTabs(w).length,
       groups: w.items.filter((item) => item.type === 'group').length,
     }));

@@ -1,7 +1,19 @@
 <script lang="ts">
-  import type { WorkspaceListRenderData } from '@/types/render';
+  import type { MenuOption } from '$types';
+  import type { WorkspaceListRenderData } from '$types/render';
+  import { EllipsisVertical } from '@steeze-ui/heroicons';
   import { EditableTitle } from '$features/ui';
-  import { renameWorkspace } from '$libF/middleware.svelte';
+  import { AlertDialog } from '$features/ui/dialog';
+  import { MenuTrigger } from '$features/ui/menu';
+  import { menuState } from '$states';
+  import {
+    deactivateWorkspace,
+    deleteWorkspace,
+    openWorkspaceNewWindow,
+    renameWorkspace,
+    switchToWorkspace,
+  } from '$libF/middleware.svelte';
+  import workspaceItemOptions from './workspace-item-options';
 
   interface Props {
     data: WorkspaceListRenderData;
@@ -13,6 +25,32 @@
   }: Props = $props();
 
   let title = $derived(data.title);
+  let isOpen = $derived(data.window_id !== null);
+  let titleRef: ReturnType<typeof EditableTitle> | undefined = $state();
+  let confirmingDelete: boolean = $state(false);
+
+  const optionCallbacks: Record<string, () => void> = {
+    'switch_to': () => switchToWorkspace(data.guid),
+    'open_new_window': () => openWorkspaceNewWindow(data.guid),
+    'rename': () => titleRef?.edit(),
+    'close': () => deactivateWorkspace(data.guid),
+    'delete': () => { confirmingDelete = true; },
+  };
+
+  let options: MenuOption[] = $derived.by(() => {
+    const hidden = isOpen ? ['open_new_window'] : ['switch_to', 'close'];
+    if (active) hidden.push('switch_to');
+
+    return workspaceItemOptions
+      .filter((opt) => !hidden.includes(opt.id ?? ''))
+      .map((opt) => ({
+        ...opt,
+        callback: () => {
+          menuState.closeAction();
+          optionCallbacks[opt.id!]?.();
+        },
+      }));
+  });
 
   function handleRename(newVal: string): void {
     renameWorkspace(data.guid, newVal);
@@ -23,14 +61,27 @@
 <div class="workspace-item" class:active>
   <div class="content">
     <div class="title">
-      <EditableTitle {title} renameAction={handleRename}/>
-      <span class="info">{data.tabs} tab{data.tabs === 1 ? '' : 's'}</span>
+      <EditableTitle {title} renameAction={handleRename} bind:this={titleRef} />
+      <span class="info">{data.tabs} tab{data.tabs === 1 ? '' : 's'}{isOpen ? ' · open' : ''}</span>
     </div>
-    <button class="actions-btn" aria-label="Options"></button>
-    <div class="actions">
-    </div>
+    <MenuTrigger
+      buttonClass="workspace-menu-btn btn"
+      icon={EllipsisVertical}
+      iconSize="1rem"
+      entries={options}
+    />
   </div>
 </div>
+
+<AlertDialog
+  bind:open={confirmingDelete}
+  title="Delete “{data.title}”?"
+  confirmLabel="Delete"
+  onConfirm={() => deleteWorkspace(data.guid)}
+>
+  Its saved tabs will be gone for good.
+  {#if isOpen}The window it's in stays open.{/if}
+</AlertDialog>
 
 <style>
   .workspace-item {
@@ -47,10 +98,15 @@
   }
   .content {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
+    gap: .5rem;
     justify-content: space-between;
     width: 100%;
   }
+  .title { min-width: 0; overflow-wrap: anywhere; }
   .info { font-size: .8em; }
+  .content :global(.workspace-menu-btn) {
+    flex-shrink: 0;
+    padding: .125rem;
+  }
 </style>

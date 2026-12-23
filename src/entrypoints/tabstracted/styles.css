@@ -138,3 +138,38 @@ h1,h2,h3,h4,h5,h6 {
   left: calc(100% - var(--padding-block) * 1.5);
   translate: -50% -50%;
 }
+
+/* AlertDialog */
+[data-alert-dialog-overlay] {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 15%);
+  z-index: var(--z-modals);
+}
+[data-alert-dialog-content] {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(28rem, 90vw);
+  padding: 1.25rem;
+  border-radius: .25rem;
+  background: var(--theme-color-main-bg);
+  border: 1px solid hsl(0 0% 0% / .5);
+  box-shadow: var(--shadow-l);
+  z-index: var(--z-modals);
+}
+[data-alert-dialog-title] {
+  font-size: 1.25rem;
+  font-weight: bold;
+  margin-bottom: .5rem;
+}
+.alert-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-top: 1.25rem;
+}
+.alert-dialog-actions .btn {
+  padding: .5em 1em;
+}

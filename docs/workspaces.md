@@ -20,6 +20,7 @@ truth and the workspace follows it.
 | --- | --- |
 | [`modules/registry.ts`](../src/entrypoints/background/modules/registry.ts) | Holds the workspaces and which window each one lives in. Saves, syncs, links. |
 | [`modules/match.ts`](../src/entrypoints/background/modules/match.ts) | Pure functions that score windows against workspaces. |
+| [`modules/restore.ts`](../src/entrypoints/background/modules/restore.ts) | Opens a workspace's saved tabs and groups in a window. |
 | [`content-view/MatchPrompt.svelte`](../src/entrypoints/tabstracted/features/content-view/MatchPrompt.svelte) | Asks when a match isn't clear. |
 
 ## What is stored
@@ -58,3 +59,5 @@ when its URL matches, and a little when only its host does.
 - Linking makes the window the truth, so saved tabs that aren't open in it are
   dropped. The prompt says how many, a quiet link doesn't.
 - Two workspaces with the same tabs always ask.
+- A saved tab whose URL extensions aren't allowed to open is skipped when
+  opening the workspace, and then dropped by the next sync.

@@ -13,7 +13,8 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | --- | :---: |
 | Display current window's tabs | ✔ |
 | Save current window as Workspace | ✔ |
-| Open workspace |   |
+| Open workspace <br> (new window) | ✔ |
+| Switch to, close, rename, delete | ✔ |
 | Auto-detect open Workspaces  | ✔ |
 
 ### Tabs
@@ -46,6 +47,7 @@ Design notes for the trickier subsystems live in [`docs/`](docs/):
 
 - [Drag-and-drop tab sorting](docs/drag-and-drop.md) — how nested tab/group reordering works and why.
 - [Workspaces](docs/workspaces.md) — how windows are saved, and matched again after a restart.
+- [Roadmap](docs/roadmap.md) — what's planned, and what's known about it so far.
 
 ------
 

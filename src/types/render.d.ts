@@ -37,6 +37,8 @@ export interface WindowRenderData {
 export interface WorkspaceListRenderData {
   guid: string;
   title: string;
+  /** The window it's open in */
+  window_id: number | null;
   tabs: number;
   groups: number;
 }

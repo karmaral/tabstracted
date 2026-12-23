@@ -2,6 +2,7 @@ import type { RegistryModule, RegistrySession } from '$types/background/registry
 import type { SavedGroup, SavedTab, Workspace, WorkspaceItem } from '$types/models';
 import { GUID } from '$libB/utils';
 import { isMeaningful, matchWindows } from './match';
+import { restoreItems } from './restore';
 
 /**
  * Saved workspaces, and which open window each one lives in.
@@ -24,6 +25,9 @@ let session: RegistrySession = { relinked: false, links: {}, candidates: {} };
 
 const syncTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const closingWindows = new Set<number>();
+/** Still being filled with their saved tabs, so they can't be synced yet. */
+const openingWindows = new Set<number>();
+const openingWorkspaces = new Set<string>();
 let relinkTimer: ReturnType<typeof setTimeout> | undefined;
 const windowsToRelink = new Set<number>();
 let loading: Promise<void> | undefined;
@@ -115,7 +119,7 @@ async function sync(windowId: number) {
   const items = await readWindow(windowId);
   // Checked after reading: the window may have started closing meanwhile
   const workspace = workspaces[session.links[windowId]];
-  if (!items || !workspace || closingWindows.has(windowId)) return;
+  if (!items || !workspace || closingWindows.has(windowId) || openingWindows.has(windowId)) return;
   if (JSON.stringify(items) === JSON.stringify(workspace.items)) return;
 
   workspace.items = items;
@@ -127,6 +131,11 @@ async function sync(windowId: number) {
 function link(windowId: number, guid: string) {
   session.links[windowId] = guid;
   delete session.candidates[windowId];
+}
+
+function findWindow(guid: string): number | null {
+  const entry = Object.entries(session.links).find(([, linked]) => linked === guid);
+  return entry ? Number(entry[0]) : null;
 }
 
 function scheduleRelink() {
@@ -208,9 +217,52 @@ const registry: RegistryModule = {
     workspace.title = title.trim();
     workspace.updated_at = Date.now();
     await writeWorkspaces();
-    registry.onChange(
-      Object.keys(session.links).map(Number).filter((id) => session.links[id] === guid)
-    );
+    const windowId = findWindow(guid);
+    registry.onChange(windowId === null ? [] : [windowId]);
+  },
+  findWindow,
+  async focus(guid) {
+    const windowId = findWindow(guid);
+    if (windowId === null) return;
+    await browser.windows.update(windowId, { focused: true });
+  },
+  async open(guid) {
+    const workspace = workspaces[guid];
+    if (!workspace || openingWorkspaces.has(guid)) return;
+    if (findWindow(guid) !== null) return registry.focus(guid);
+
+    openingWorkspaces.add(guid);
+    let windowId: number | undefined;
+    try {
+      const win = await browser.windows.create({ focused: true });
+      windowId = win!.id!;
+      openingWindows.add(windowId);
+      link(windowId, guid);
+      await writeSession();
+
+      const opened = await restoreItems(windowId, workspace.items);
+      // The empty tab every new window comes with
+      if (opened) await browser.tabs.remove(win!.tabs![0].id!);
+    } finally {
+      openingWorkspaces.delete(guid);
+      if (windowId !== undefined) openingWindows.delete(windowId);
+    }
+    registry.onChange([windowId]);
+    registry.scheduleSync(windowId);
+  },
+  async close(guid) {
+    const windowId = findWindow(guid);
+    if (windowId === null) return;
+    // Don't lose changes that were still waiting to be saved
+    await sync(windowId);
+    await browser.windows.remove(windowId);
+  },
+  async remove(guid) {
+    const windowId = findWindow(guid);
+    delete workspaces[guid];
+    if (windowId !== null) delete session.links[windowId];
+    await Promise.all([writeWorkspaces(), writeSession()]);
+    registry.onChange(windowId === null ? [] : [windowId]);
   },
   async resolveCandidates(windowId, guid) {
     const isValid = registry.getCandidates(windowId).some((c) => c.guid === guid);
