@@ -137,8 +137,9 @@
     renderListState.pauseDataSync = true;
 
     // update visually
-    const index = renderListState.root.findIndex(item => item.id === id);
-    renderListState.root.splice(index, 1);
+    const list = isRoot ? renderListState.root : renderListState.groups[data.group_id];
+    const index = list?.findIndex(item => item.id === id) ?? -1;
+    if (index !== -1) list.splice(index, 1);
 
     closeTab(data);
 

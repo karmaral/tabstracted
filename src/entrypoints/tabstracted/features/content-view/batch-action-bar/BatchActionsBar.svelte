@@ -4,18 +4,56 @@
   import { Check, EllipsisVertical, MinusSmall, Moon, XMark, SpeakerXMark  } from '@steeze-ui/heroicons';
   import { Icon } from '@steeze-ui/svelte-icon';
   import type { ActionOption, MenuOption } from '$types';
-  import { currentWorkspace, currentView, selectedTabs, menuState } from '$states';
-  import { batchCloseTabs, batchSuspendTabs } from '$libF/middleware.svelte';
+  import { allWindows, currentWindowId, currentWorkspace, currentView, selectedTabs, menuState } from '$states';
+  import { batchCloseTabs, batchMoveToWindow, batchSuspendTabs } from '$libF/middleware.svelte';
   import { sleep } from '$lib/utils';
   import { MenuTrigger } from '$features/ui/menu';
 
   import { tabItemOptions } from '$features/content-view/tabs';
 
+  const optionCallbacks: Record<string, () => unknown> = {
+    'close': handleClose,
+    'suspend': handleSuspend,
+    'new_window': () => handleMoveToWindow(-1),
+  };
+
+  function withCallback(opt: MenuOption): MenuOption {
+    const action = opt.id ? optionCallbacks[opt.id] : undefined;
+    if (!action) return { ...opt };
+    return {
+      ...opt,
+      callback: () => {
+        menuState.closeAction();
+        return action();
+      },
+    };
+  }
+
+  function getWindowOptions(): MenuOption[] {
+    return allWindows.value
+      .filter((w) => w.id !== currentWindowId.value)
+      .map((w) => ({
+        type: 'entry',
+        id: w.id.toString(),
+        label: w.title,
+        callback: () => {
+          menuState.closeAction();
+          return handleMoveToWindow(w.id);
+        },
+      }));
+  }
+
   let options: MenuOption[] = $derived.by(() => {
     return tabItemOptions
       .filter(opt => !opt.single_only)
       .map(opt => {
-      const live = {...opt};
+      const live = withCallback(opt);
+      if (opt.children) {
+        live.children = opt.children.map(withCallback);
+        if (opt.children_source === 'window') {
+          live.children.unshift(...getWindowOptions());
+        }
+      }
       live.label = `${opt.label} (${selected})`;
       return live;
     });
@@ -83,6 +121,12 @@
 		handleClearSelection();
   }
 
+  async function handleMoveToWindow(windowId: number) {
+    const ids = selectedTabs.array;
+    handleClearSelection();
+    await batchMoveToWindow(ids, windowId);
+  }
+
   function handleMute() {
     
   }
@@ -146,7 +190,7 @@
   <div class="actions">
     {#each actions as action}
       <button class="action-btn"
-        onclick={() => action.callback}
+        onclick={(ev) => action.callback?.(ev)}
       >
         <Icon src={action.iconSource} size={iconSize} />
       </button>
