@@ -49,6 +49,13 @@ export interface WorkspaceCandidate {
   /** Saved tabs that aren't open in the window. */
   missing: number;
 }
+/** Something to tell the user in a toast. */
+export type Notice =
+  /** The window was matched to its workspace without asking. */
+  | { type: 'relinked'; window_id: number; title: string; dropped: number }
+  /** Not tied to a window, any page can show it. */
+  | { type: 'save_failed'; window_id: null };
+
 export interface WorkspaceRenderData {
   /** Null while the window isn't saved as a workspace */
   guid: string | null;
@@ -73,6 +80,9 @@ export interface RenderModule {
   createRenderData(windowId: number): Promise<RenderData>;
   updateRenderData(windowId: number): Promise<void>
   updateWorkspaceList(): Promise<void>;
+  announceNotices(): Promise<void>;
+  announceSaveRecovered(): Promise<void>;
+  sendNotices(windowId: number): Promise<void>;
   createWindowsRenderData(): Promise<WindowRenderData[]>;
   updateWindowsRenderData(): Promise<void>
 }

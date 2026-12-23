@@ -202,6 +202,23 @@ const render: RenderModule = {
       payload: { data: render.workspaceList() },
     });
   },
+  /** Pages answer by requesting theirs, so nothing is lost if none is open. */
+  async announceNotices() {
+    await send({ action: 'update:notices_available', payload: {} });
+  },
+  /** Goes to every page, any of them could be showing the error. */
+  async announceSaveRecovered() {
+    await send({ action: 'update:save_recovered', payload: {} });
+  },
+  async sendNotices(windowId) {
+    await registry.ready();
+    const notices = await registry.takeNotices(windowId);
+    if (!notices.length) return;
+    await send({
+      action: 'update:notices',
+      payload: { data: notices, target_window_id: windowId },
+    });
+  },
   async createWindowsRenderData() {
     const allWindows = await browser.windows.getAll({
       windowTypes: ['normal'],

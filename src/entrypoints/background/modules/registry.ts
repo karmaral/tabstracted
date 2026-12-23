@@ -1,5 +1,6 @@
 import type { RegistryModule, RegistrySession } from '$types/background/registry';
 import type { SavedGroup, SavedTab, Workspace, WorkspaceItem } from '$types/models';
+import type { Notice } from '$types/render';
 import { GUID } from '$libB/utils';
 import { isMeaningful, matchWindows } from './match';
 import { restoreItems } from './restore';
@@ -21,7 +22,7 @@ const SYNC_DELAY = 300;
 const RELINK_DELAY = 1500;
 
 let workspaces: Record<string, Workspace> = {};
-let session: RegistrySession = { relinked: false, links: {}, candidates: {} };
+let session: RegistrySession = { relinked: false, links: {}, candidates: {}, notices: [] };
 
 const syncTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const closingWindows = new Set<number>();
@@ -31,6 +32,8 @@ const openingWorkspaces = new Set<string>();
 let relinkTimer: ReturnType<typeof setTimeout> | undefined;
 const windowsToRelink = new Set<number>();
 let loading: Promise<void> | undefined;
+/** The last save failed, so what's stored is outdated. */
+let saveFailed = false;
 
 async function load() {
   const [local, stored] = await Promise.all([
@@ -44,14 +47,36 @@ async function load() {
   if (!session.relinked) scheduleRelink();
 }
 
-function writeWorkspaces() {
-  return browser.storage.local.set({
-    [WORKSPACES_KEY]: { version: STORAGE_VERSION, workspaces },
-  });
+async function writeWorkspaces() {
+  try {
+    await browser.storage.local.set({
+      [WORKSPACES_KEY]: { version: STORAGE_VERSION, workspaces },
+    });
+    if (saveFailed) {
+      saveFailed = false;
+      session.notices = session.notices.filter((n) => n.type !== 'save_failed');
+      await writeSession();
+      registry.onSaveRecovered();
+    }
+  } catch (err) {
+    console.error(err);
+    saveFailed = true;
+    await notify({ type: 'save_failed', window_id: null });
+  }
 }
 
 function writeSession() {
   return browser.storage.session.set({ [SESSION_KEY]: session });
+}
+
+/** Kept until a Tabstracted page is there to show it. */
+async function notify(notice: Notice) {
+  const isRepeated = session.notices.some((n) => (
+    n.type === notice.type && n.window_id === notice.window_id
+  ));
+  if (!isRepeated) session.notices.push(notice);
+  await writeSession();
+  registry.onNotice();
 }
 
 function tabUrl(tab: Browser.tabs.Tab) {
@@ -120,7 +145,7 @@ async function sync(windowId: number) {
   // Checked after reading: the window may have started closing meanwhile
   const workspace = workspaces[session.links[windowId]];
   if (!items || !workspace || closingWindows.has(windowId) || openingWindows.has(windowId)) return;
-  if (JSON.stringify(items) === JSON.stringify(workspace.items)) return;
+  if (!saveFailed && JSON.stringify(items) === JSON.stringify(workspace.items)) return;
 
   workspace.items = items;
   workspace.updated_at = Date.now();
@@ -161,7 +186,7 @@ async function relink() {
   const available = Object.values(workspaces).filter((ws) => !linked.has(ws.guid));
   const result = matchWindows(openWindows, available);
 
-  for (const [windowId, guid] of Object.entries(result.links)) {
+  for (const [windowId, { guid }] of Object.entries(result.links)) {
     link(Number(windowId), guid);
   }
   Object.assign(session.candidates, result.candidates);
@@ -170,11 +195,21 @@ async function relink() {
 
   const changed = [...Object.keys(result.links), ...Object.keys(result.candidates)].map(Number);
   if (changed.length) registry.onChange(changed);
-  Object.keys(result.links).forEach((id) => registry.scheduleSync(Number(id)));
+  for (const [id, { guid, missing }] of Object.entries(result.links)) {
+    registry.scheduleSync(Number(id));
+    await notify({
+      type: 'relinked',
+      window_id: Number(id),
+      title: workspaces[guid].title,
+      dropped: missing,
+    });
+  }
 }
 
 const registry: RegistryModule = {
   onChange: () => void 0,
+  onNotice: () => void 0,
+  onSaveRecovered: () => void 0,
   ready() {
     loading ??= load();
     return loading;
@@ -190,6 +225,15 @@ const registry: RegistryModule = {
     return (session.candidates[windowId] ?? [])
       .filter(({ guid }) => workspaces[guid] && !linked.has(guid))
       .map(({ guid, missing }) => ({ guid, missing, title: workspaces[guid].title }));
+  },
+  async takeNotices(windowId) {
+    const isForWindow = (n: Notice) => n.window_id === null || n.window_id === windowId;
+    const notices = session.notices.filter(isForWindow);
+    if (!notices.length) return [];
+
+    session.notices = session.notices.filter((n) => !isForWindow(n));
+    await writeSession();
+    return notices;
   },
   async saveNew(windowId, title) {
     if (session.links[windowId]) return;
@@ -303,6 +347,7 @@ const registry: RegistryModule = {
     await registry.ready();
     delete session.links[windowId];
     delete session.candidates[windowId];
+    session.notices = session.notices.filter((n) => n.window_id !== windowId);
     await writeSession();
     closingWindows.delete(windowId);
     registry.onChange([]);

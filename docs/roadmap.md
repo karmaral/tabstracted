@@ -2,18 +2,6 @@
 
 Things we want but haven't built, with what's already known about them.
 
-## Sync toast
-
-A small, unobtrusive toast telling the user their workspace was synced.
-
-- **Blocked on:** picking a toast library (Amaral's call).
-- **When to show it:** a workspace syncs on almost every tab change, so a toast
-  each time would be noise. Good moments are when a window is re-linked after a
-  restart, especially if saved tabs were dropped, and when a save fails.
-- **Where to hook it:** `relink()` and `sync()` in
-  [`registry.ts`](../src/entrypoints/background/modules/registry.ts). The
-  background needs to message the page, like `update:workspace_list` does.
-
 ## Notes, comments and other data on tabs
 
 Anything the user attaches to a workspace, group or tab.

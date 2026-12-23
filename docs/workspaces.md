@@ -54,10 +54,22 @@ when its URL matches, and a little when only its host does.
 - **0.3 or more:** the window shows a prompt.
 - **Less:** unrelated, the window stays unsaved.
 
+## Notices
+
+Routine syncs are silent. Two things show a toast
+([svelte-sonner](https://github.com/wobsoriano/svelte-sonner)): a window that was
+linked without asking, with how many saved tabs were dropped, and a failed save.
+
+The background can't show toasts, so it queues a notice in the session data and
+announces it. Pages request theirs when that happens and when they open, so a
+notice waits if no Tabstracted page is open. To add one, extend `Notice` in
+[`render.d.ts`](../src/types/render.d.ts), call `notify()` in the registry, and
+handle it in [`notices.ts`](../src/lib/frontend/notices.ts).
+
 ## Known limitations
 
 - Linking makes the window the truth, so saved tabs that aren't open in it are
-  dropped. The prompt says how many, a quiet link doesn't.
+  dropped. Both the prompt and the toast say how many.
 - Two workspaces with the same tabs always ask.
 - A saved tab whose URL extensions aren't allowed to open is skipped when
   opening the workspace, and then dropped by the next sync.

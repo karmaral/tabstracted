@@ -8,7 +8,7 @@ import {
   waitingMode,
   storageLoaded,
 } from '$states';
-import { ellipsis } from '$libF/utils';
+import { dismissSaveError, showNotice } from '$libF/notices';
 
 // abstraction interface for dealing with background.js
 
@@ -39,6 +39,17 @@ function handleRenderMessage(
     case 'update:workspace_list':
       renderData.workspace_list = message.payload.data;
       break;
+    case 'update:notices_available':
+      requestNotices();
+      break;
+    case 'update:notices':
+      if (message.payload.target_window_id === currentWindowId.value) {
+        message.payload.data.forEach(showNotice);
+      }
+      break;
+    case 'update:save_recovered':
+      dismissSaveError();
+      break;
     case 'set:waiting_mode':
       waitingMode.value = message.payload.state;
       break;
@@ -57,6 +68,15 @@ export async function init() {
 		payload: {
 			window_id: id,
 		},
+  });
+}
+
+function requestNotices() {
+  browser.runtime.sendMessage({
+    action: 'hub.notices.request',
+    payload: {
+      window_id: currentWindowId.value,
+    },
   });
 }
 

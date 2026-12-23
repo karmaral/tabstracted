@@ -1,6 +1,6 @@
 import type { GUID } from '$types/background/primitives';
 import type { Workspace } from '$types/models';
-import type { WorkspaceCandidate } from '$types/render';
+import type { Notice, WorkspaceCandidate } from '$types/render';
 
 /** Everything that depends on browser ids, so it only holds until a restart. */
 export interface RegistrySession {
@@ -10,16 +10,24 @@ export interface RegistrySession {
   links: Record<number, GUID>;
   /** window id -> workspaces it could be, waiting for the user to decide */
   candidates: Record<number, { guid: GUID; missing: number }[]>;
+  /** Waiting for a page to show them */
+  notices: Notice[];
 }
 
 export interface RegistryModule {
   /** Called after changes, with the windows whose own workspace changed. */
   onChange(windowIds: number[]): void;
+  /** Called when there's something to tell the user. */
+  onNotice(): void;
+  /** Called when saving works again after failing. */
+  onSaveRecovered(): void;
   /** Loads the stored data. Await it before using anything else. */
   ready(): Promise<void>;
   list(): Workspace[];
   getByWindow(windowId: number): Workspace | null;
   getCandidates(windowId: number): WorkspaceCandidate[];
+  /** The notices meant for a window's page. Each one is only given once. */
+  takeNotices(windowId: number): Promise<Notice[]>;
   saveNew(windowId: number, title?: string): Promise<void>;
   rename(guid: GUID, title: string): Promise<void>;
   /** The window a workspace is open in. */

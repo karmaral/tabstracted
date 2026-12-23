@@ -29,8 +29,8 @@ export interface Candidate {
 }
 
 export interface MatchResult {
-  /** window id -> workspace guid */
-  links: Record<number, string>;
+  /** window id -> its workspace, clear enough not to ask */
+  links: Record<number, Candidate>;
   /** window id -> plausible workspaces, best first. Needs the user to decide. */
   candidates: Record<number, Candidate[]>;
 }
@@ -105,8 +105,8 @@ export function matchWindows(windows: OpenWindow[], workspaces: Workspace[]): Ma
       && !isClear(p.score, other.score)
     )));
     if (clear) {
-      const { windowId, guid } = clear;
-      links[windowId] = guid;
+      const { windowId, guid, score, missing } = clear;
+      links[windowId] = { guid, score, missing };
       pairs = pairs.filter((p) => p.windowId !== windowId && p.guid !== guid);
     }
   } while (clear);

@@ -163,6 +163,10 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       await tabstracted.init();
       renderModule.updateRenderData(payload.window_id);
       renderModule.updateWindowsRenderData();
+      renderModule.sendNotices(payload.window_id);
+      break;
+    case 'hub.notices.request':
+      await renderModule.sendNotices(payload.window_id);
       break;
     case 'hub.render.request_update':
         renderModule.updateRenderData(payload.window_id);
@@ -223,6 +227,9 @@ export function addListeners() {
     renderModule.updateWorkspaceList();
     windowIds.forEach((id) => renderModule.updateRenderData(id));
   };
+
+  registry.onNotice = () => renderModule.announceNotices();
+  registry.onSaveRecovered = () => renderModule.announceSaveRecovered();
 
   // Wakes the background up on startup, so windows get matched to their workspaces
   browser.runtime.onStartup.addListener(() => registry.ready());

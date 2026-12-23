@@ -4,6 +4,7 @@
   import Sidebar from '$features/sidebar';
   import SettingsWindow from '$features/settings-window';
   import { MenuHandler } from '$features/ui/menu';
+  import { Toaster } from 'svelte-sonner';
 
 
   init();
@@ -21,6 +22,7 @@
 <svelte:window onfocus={refresh}></svelte:window>
 
 <MenuHandler />
+<Toaster position="bottom-right" style="font-family: var(--theme-font), system-ui, sans-serif" />
 <div class="layout">
   <Sidebar />
   <MainView />
