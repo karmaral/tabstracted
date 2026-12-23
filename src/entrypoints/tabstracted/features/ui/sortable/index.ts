@@ -1,16 +1,6 @@
-// import {
-//   type DropAnimationOptions,
-//   defaultDropAnimationSideEffects,
-//   useSensors,
-//   useSensor,
-//   TouchSensor,
-//   KeyboardSensor,
-//   MouseSensor,
-//   MouseSensorOptions,
-// } from '@dnd-kit-svelte/core';
-// import { CSS } from '@dnd-kit-svelte/utilities';
 import { PointerSensor, KeyboardSensor, PointerActivationConstraints } from '@dnd-kit/dom';
 import Droppable from './Droppable.svelte';
+import { nestedListCollision } from './collision';
 
 // const dropAnimation: DropAnimationOptions = {
 //   duration: 350,
@@ -45,6 +35,14 @@ import Droppable from './Droppable.svelte';
 
 const ACTIVATION_DISTANCE_THRESHOLD = 10;
 
+// dnd-kit's FLIP transition for reordering items. Kept shorter than the 250ms
+// default so the window in which items animate while a container's auto-height
+// snaps (the cross-container vertical shift) is briefer and less noticeable.
+const SORTABLE_TRANSITION = {
+  duration: 250,
+  easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
+};
+
 const sensors = [
   PointerSensor.configure({
     activationConstraints: [
@@ -57,5 +55,7 @@ const sensors = [
 export {
   Droppable,
   sensors,
+  nestedListCollision,
   ACTIVATION_DISTANCE_THRESHOLD,
+  SORTABLE_TRANSITION,
 };

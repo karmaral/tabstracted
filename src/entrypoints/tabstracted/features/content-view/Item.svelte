@@ -5,6 +5,7 @@
   import type { Snippet } from 'svelte';
   import type { ClassValue } from 'svelte/elements';
   import { createSortable } from '@dnd-kit/svelte/sortable';
+  import { nestedListCollision, SORTABLE_TRANSITION } from '$features/ui/sortable';
 
   interface Props {
     id: string | number;
@@ -75,9 +76,11 @@
   const sortable = createSortable({
     get id() { return id },
     get index() { return sortableIndex },
-    get type() { return type; }, 
+    get type() { return type; },
     get group() { return sortableGroup; },
     get accept() { return sortableAccepts; },
+    get collisionDetector() { return nestedListCollision; },
+    get transition() { return SORTABLE_TRANSITION; },
     // disabled: () => sortableDisabled,
   });
 

@@ -37,12 +37,10 @@ const tabs: TabsModule = {
     }
   },
   async reorderGroup(groupId, index) {
-    const tabs = await browser.tabs.query({ groupId });
-    if (!tabs.length) return;
-    const ids = tabs
-      .sort((a, b) => a.index - b.index) // ensure order is by browser index first
-      .map((t) => t.id!);
-    await browser.tabs.move(ids, { index });
+    // Move the group atomically. Moving its tabs as an array via tabs.move
+    // scatters the block on forward moves (Chrome shifts the index per tab),
+    // which tears the group apart.
+    await browser.tabGroups.move(groupId, { index });
   },
   async suspend(tabIds) {
     const ids = Array.isArray(tabIds) ? tabIds : [tabIds];

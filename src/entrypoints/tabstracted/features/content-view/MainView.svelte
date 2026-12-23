@@ -10,15 +10,23 @@
   const groups = $derived(currentWorkspace.value.groups);
 
   async function createTestData() {
-    const tab = await browser.tabs.create({ 
+    const tab1 = await browser.tabs.create({ 
       url: 'https://reddit.com',
       selected: false,
     });
-    console.log({tab });
+    const tab2 = await browser.tabs.create({ 
+      url: 'https://chromewebstore.google.com/?hl=en',
+      selected: false,
+    });
     const groupId = await browser.tabs.group({
-      tabIds: [tab.id as number],
+      tabIds: [tab1.id!, tab2.id!],
     });
     await browser.tabGroups.update(groupId, { color: 'red' });
+    const tab3 = await browser.tabs.create({ 
+      url: 'https://chromewebstore.google.com/detail/adobe-photoshop/kjchkpkjpiloipaonppkmepcbhcncedo',
+      selected: false,
+    });
+
   }
 
   function handleKeys(ev: KeyboardEvent) {

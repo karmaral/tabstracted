@@ -1,30 +1,44 @@
 <script lang="ts">
   import { programState } from "$lib/frontend/states.svelte";
-  import { XMark } from "@steeze-ui/heroicons";
+  import { Cog6Tooth, XMark } from "@steeze-ui/heroicons";
   import { Icon } from "@steeze-ui/svelte-icon";
+  import { Dialog } from '$features/ui/dialog';
+  // let ref: HTMLDialogElement = $state(document.createElement('dialog'));
 
-  let ref: HTMLDialogElement = $state(document.createElement('dialog'));
+  // function close() {
+  //   ref.close();
+  // }
 
-  function close() {
-    ref.close();
-  }
-
-  $effect(() => {
-    if (programState.settingsOpen) {
-      ref.showModal();
-    }
-  });
+  // $effect(() => {
+  //   if (programState.settingsOpen) {
+  //     ref.showModal();
+  //   }
+  // });
 
   onMount(() => {
-    ref.addEventListener('close', () => {
-      programState.settingsOpen = false;
-    });
+    // ref.addEventListener('close', () => {
+    //   programState.settingsOpen = false;
+    // });
   });
 
 </script>
 
+<Dialog 
+  open={programState.settingsOpen}
+>
+  {#snippet trigger()}
+    <Icon src={Cog6Tooth} size="1.25em" />
+    Settings
+  {/snippet}
+  {#snippet title()}
+    Settings
+  {/snippet}
+  {#snippet description()}
+    Description
+  {/snippet}
+</Dialog>
 
-<dialog 
+<!-- <dialog 
   class="settings-dialog"
   bind:this={ref}
 >
@@ -42,7 +56,7 @@
   <aside></aside>
   <section></section>
   <footer></footer>
-</dialog>
+</dialog> -->
 
 <style>
   .settings-dialog {

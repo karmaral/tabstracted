@@ -1,6 +1,9 @@
 :root {
   /* --theme-font: 'PT Sans'; */
-  --theme-font: 'Radio Canada';
+  /* --theme-font: 'Radio Canada'; */
+  /* --theme-font: 'Mukta Malar'; */
+  /* --theme-font: 'Sarala'; */
+  --theme-font: 'Onest';
   --theme-color-main-bg: rgb(252, 252, 252);
   --theme-color-sidebar-bg: rgb(0 0 0 / 10%);
   --theme-color-sidebar-fg: rgb(0 0 0 / 70%);
@@ -10,9 +13,11 @@
   --layout-min-item-width: 20rem;
   --layout-max-item-width: 55rem;
   --layout-action-bar-height: 3.1rem;
+  --sidebar-width: 15rem;
   --shadow-none: 0 0 0 transparent;
   --shadow-m: 0 .5em 1em rgb(0 0 0 / .15);
   --shadow-l: 0 .75rem 2rem -.75rem hsl(0 0% 0% / .25);
+  --z-modals: 100;
 }
 *,*::before,*::after { box-sizing: border-box; }
 
@@ -32,6 +37,13 @@ body {
 h1,h2,h3,h4,h5,h6 {
   display: inline-flex;
 }
+
+.layout {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) auto;
+  width: 100%;
+}
+
 .ui-btn {
   cursor: pointer !important;
   user-select: none !important;
@@ -86,4 +98,43 @@ h1,h2,h3,h4,h5,h6 {
   user-select: none;
   touch-action: none;
 
+}
+
+
+/* Dialog */
+[data-dialog-content] {
+  --padding-block: 1rem;
+  --padding-inline: 1.25rem;
+  position: fixed;
+  top: 50%;
+  left: calc(50% - var(--sidebar-width));
+  translate: 0% -50%;
+  margin-left: calc(var(--layout-main-view-gap) * -1);
+  grid-column: 2 / 3;
+  min-width: 100ch;
+  min-height: 60ch;
+  border-radius: .25rem;
+  background: var(--theme-color-main-bg);
+  border: 1px solid hsl(0 0% 0% / .5);
+  box-shadow: var(--shadow-l);
+  z-index: var(--z-modals);
+  padding: var(--padding-block) var(--padding-inline);
+}
+[data-dialog-overlay] {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modals);
+}
+[data-dialog-title] {
+  font-size: 1.5rem;
+  font-weight: bold;
+}
+[data-dialog-close] {
+  border: unset;
+  background-color: unset;
+  position: absolute;
+  padding: .5rem;
+  top: calc(var(--padding-block) * 1.5);
+  left: calc(100% - var(--padding-block) * 1.5);
+  translate: -50% -50%;
 }

@@ -13,7 +13,8 @@
   import { TabItem, contextKey } from '.';
   import { Icon } from '@steeze-ui/svelte-icon';
   import Droppable from '$features/ui/sortable/Droppable.svelte';
-  import { CollisionPriority } from '@dnd-kit/abstract';
+  import { nestedListCollision } from '$features/ui/sortable';
+  import { syncDragHeight } from './animate-height';
 
   const fallbackTitle = 'Group (unnamed)';
 
@@ -184,7 +185,7 @@
 <Item
   {id}
   type="group"
-  sortableAccepts={['tab']}
+  sortableAccepts={['tab', 'group']}
   {sortableIndex}
   {sortableDisabled}
   {sortableGroup}
@@ -225,19 +226,17 @@
 
   {#snippet children()}
     {@const id = `group-${data.id}`}
-    <div class="inner-container">
+    <div class="inner-container" {@attach syncDragHeight}>
       <Droppable
         {id}
         tag="ul"
         accept="tab"
         class="sortable-list"
-        collisionPriority={CollisionPriority.Normal}
+        collisionDetector={nestedListCollision}
       >
-        <!-- TODO: Somehow make the droppable dormant until a threshold of 'over', 
-        so that quick toplevel sorts aren't sucked in by this -->
         {#each childrenData as child, childIndex (child.id)}
-          <TabItem 
-            data={child} 
+          <TabItem
+            data={child}
             sortableIndex={childIndex}
             sortableGroup={id}
           />
@@ -286,5 +285,12 @@
   }
   .inner-container {
     width: 100%;
+    /* While syncDragHeight animates this container's height, keep the inner list
+       clipped to it so an incoming tab is revealed as it grows instead of
+       overflowing past the final size. No effect at rest (height is auto). */
+    overflow: hidden;
+  }
+  .inner-container :global(.sortable-list) {
+    min-height: 2.5rem;
   }
 </style>

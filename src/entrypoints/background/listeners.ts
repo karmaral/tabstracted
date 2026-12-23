@@ -108,11 +108,11 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       response = true;
       break;
     case 'hub.tab.group':
-      tabsModule.group(payload.group_id, payload.tab_id);
+      await tabsModule.group(payload.group_id, payload.tab_id);
       response = true;
       break;
     case 'hub.tab.group_batch':
-      tabsModule.group(payload.group_id, payload.tab_ids);
+      await tabsModule.group(payload.group_id, payload.tab_ids);
       response = true;
       break;
     case 'hub.tab.ungroup':

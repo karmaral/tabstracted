@@ -36,6 +36,12 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | Collapse/Expand | ✔ | |
 | Move to window |  |  |
 
+## Documentation
+
+Design notes for the trickier subsystems live in [`docs/`](docs/):
+
+- [Drag-and-drop tab sorting](docs/drag-and-drop.md) — how nested tab/group reordering works and why.
+
 ------
 
 This extension uses the [WXT extension framework](https://github.com/wxt-dev/wxt).

@@ -72,6 +72,12 @@ export async function refresh() {
 
 /* TABS */
 export async function closeTab(tab: TabRenderData): Promise<void> {
+	// if (tab.id === Tabstracted) modal: wow, really? Pool of ironic messages.
+	// wow, really? 
+	// Oh how the tabs have turned
+	// Well this is awkward.
+	// Are you sure you want to do this? 
+	// Double checking. You are closing the tab-closer
   await browser.runtime.sendMessage({
     action: 'hub.tab.close',
 		payload: {

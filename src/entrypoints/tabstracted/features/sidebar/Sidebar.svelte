@@ -1,23 +1,30 @@
 <script lang="ts">
-  import { programState, storageLoaded } from '$states';
+  import { currentWorkspace, programState, storageLoaded } from '$states';
   import { Icon } from '@steeze-ui/svelte-icon';
   import { Cog6Tooth, Plus } from '@steeze-ui/heroicons';
   import { SidebarList } from '.';
   import { LoadingWidget } from '$features/ui';
   import { newBlankWorkspace } from '$libF/middleware.svelte';
+  import SettingsWindow from '$features/settings-window';
 
+
+  const tabStats = $derived.by(() => {
+    const tabs = currentWorkspace.value?.tabs; 
+    return `${tabs?.length} tabs`; // windows not implemented yet
+  });
 
   function handleNewWorkspace() {
     newBlankWorkspace();
   }
 
-  function handleSettingsClicked() {
-    programState.settingsOpen = !programState.settingsOpen;
-  }
+  // function handleSettingsClicked() {
+  //   programState.settingsOpen = !programState.settingsOpen;
+  // }
 </script>
 
 <aside class="sidebar">
   <div class="logo">Tabstracted</div>
+  <div class="tab-stats">{tabStats}</div>
   {#if storageLoaded}
     <SidebarList />
     <div class="workspace-actions">
@@ -29,13 +36,7 @@
       </button>
     </div>
     <div class="sidebar-actions">
-      <button 
-        class="btn"
-        onclick={handleSettingsClicked}
-      >
-        <Icon src={Cog6Tooth} size="1.25em" />
-        Settings
-      </button>
+      <SettingsWindow />
     </div>
   {:else}
     <LoadingWidget />
@@ -48,7 +49,7 @@
     flex-direction: column;
     background: var(--theme-color-sidebar-bg);
     color: var(--theme-color-sidebar-fg);
-    width: 20em;
+    /* width: var(--sidebar-width); */
     position: relative;
   }
   .logo {
@@ -60,6 +61,9 @@
     font-weight: lighter;
     color: rgb(0 0 0 / 40%);
     line-height: 2.5rem;
+  }
+  .tab-stats {
+    text-align: center;
   }
   .workspace-actions {
     display: flex;
@@ -79,7 +83,7 @@
     display: flex;
     flex-direction: column;
   }
-  .sidebar-actions .btn {
+  .sidebar-actions :global(.btn) {
     padding: .75em 1em;
     gap: .25em;
     background-color: unset;
