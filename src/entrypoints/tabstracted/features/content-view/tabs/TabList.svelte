@@ -1,27 +1,11 @@
 <script lang="ts">
   import './tabs.scss';
-  import { menuState } from '$states';
   import type { GroupRenderData, TabRenderData } from '$types/render';
   import { renderListState } from './states.svelte';
-  import { reorderTab, reorderGroup, groupTab, ungroupTab } from '$libF/middleware.svelte';
   import { TabItem, TabGroup } from '.';
   import TabPreview from './TabPreview.svelte';
   import DragSelect from './DragSelect.svelte';
-  import type { ComponentProps } from 'svelte';
-  import { DragDropProvider, DragOverlay }  from '@dnd-kit/svelte';
-  import { RestrictToWindow } from '@dnd-kit/dom/modifiers';
-  import { Droppable, sensors, nestedListCollision } from '$features/ui/sortable';
-  import { isSortable } from '@dnd-kit/svelte/sortable';
-  import { computeReorderIndex, computeTabDropIndex } from './reorder-index';
-  import { sleep } from '$lib/utils';
-
-  type DragDropProviderProps = ComponentProps<typeof DragDropProvider>;
-
-  // Must match the DragOverlay `dropAnimation` duration below. The render list is
-  // held frozen until the drop animation finishes; resyncing mid-animation would
-  // destroy/recreate the element dnd-kit is still animating, orphaning a stuck
-  // placeholder (ghost).
-  const DROP_ANIMATION_MS = 250;
+  import { Droppable, nestedListCollision } from '$features/ui/sortable';
 
   interface Props {
     tabs: TabRenderData[];
@@ -36,20 +20,11 @@
     return tabs.filter((t) => t.group_id === -1);
   });
 
-  // let renderList: (TabRenderData | GroupRenderData)[] = $state([]);
-  // let pauseRenderListSync: boolean = $state(false);
-
-  let listRef: HTMLUListElement = $state(document.createElement('ul'));
-
-  let activeSortableItem: TabRenderData | GroupRenderData | null = $state(null);
-  let activeInnerGroupSorting: number = $state(0);
-
   // Bumping this key remounts the item list, tearing down any DOM node dnd-kit
   // relocated across containers and committed (an orphan Svelte's keyed {#each}
-  // can't reconcile). Requested after a cross-container drop, applied on the next
-  // resync so the rebuild renders authoritative backend data.
+  // can't reconcile). Requested through `remountAfterSync`, and applied on the
+  // next resync so the rebuild renders authoritative backend data.
   let listVersion: number = $state(0);
-  let remountAfterSync = false;
 
   function updateRenderList() {
     const newList = [...groups, ...ungroupedTabs].sort((a, b) => {
@@ -66,8 +41,8 @@
     });
     renderListState.groups = groupRenderLists;
 
-    if (remountAfterSync) {
-      remountAfterSync = false;
+    if (renderListState.remountAfterSync) {
+      renderListState.remountAfterSync = false;
       listVersion++;
     }
   }
@@ -85,142 +60,31 @@
       maybeRefreshRenderList();
     }
   });
-
-
-  const handleDragStart: DragDropProviderProps['onDragStart'] = (ev) => {
-    menuState?.closeAction();
-    renderListState.dragging = true;
-    activeSortableItem = renderListState.root.find(item => item.id === ev.operation.source?.id) || null;
-  }
-
-  const handleDragEnd: DragDropProviderProps['onDragEnd'] = async (ev) => {
-    renderListState.dragging = false;
-    const source = ev.operation.source;
-    if (!isSortable(source)) return;
-
-    const { initialGroup, group, initialIndex, index } = source.sortable;
-
-    // Nothing changed
-    if (initialGroup === group && initialIndex === index) return;
-
-    const id = source.id as number;
-    const fromRoot = initialGroup === 'root';
-    const toRoot = group === 'root';
-
-    // Resolve the backend operation from the CURRENT (pre-move) render state.
-    // The target browser index is expressed relative to the other tabs, so it
-    // stays valid across a subsequent group/ungroup call (those move only the
-    // dragged tab).
-    let persist: () => Promise<void>;
-    if (fromRoot && toRoot) {
-      const targetIndex = computeReorderIndex(renderListState.root, id, index);
-      persist = source.type === 'group'
-        ? () => reorderGroup(id, targetIndex)
-        : () => reorderTab(id, targetIndex);
-    } else {
-      // Cross-container: dnd-kit relocates and commits the element into the
-      // target container's DOM; remount the list on resync to drop that orphan.
-      remountAfterSync = true;
-      const destContainer = toRoot ? 'root' : parseGroupId(group);
-      const targetIndex = computeTabDropIndex({
-        root: renderListState.root,
-        groupChildren: renderListState.groups,
-        movedTabId: id,
-        destContainer,
-        destInner: index,
-      });
-      persist = async () => {
-        if (!fromRoot && toRoot) {
-          await ungroupTab(id);
-        } else if (destContainer !== initialGroupId(initialGroup)) {
-          await groupTab(id, destContainer as number);
-        }
-        await reorderTab(id, targetIndex);
-      };
-    }
-
-    renderListState.pauseDataSync = true;
-    try {
-      await persist();
-    } finally {
-      // Keep the list frozen until the drop animation settles, then resync from
-      // the backend echo — resyncing mid-animation orphans a ghost placeholder.
-      await sleep(DROP_ANIMATION_MS);
-      renderListState.pauseDataSync = false;
-    }
-  }
-
-  /** 'group-44' -> 44, 'root' -> 'root' */
-  function initialGroupId(sortableGroup: string | number | undefined): 'root' | number {
-    return sortableGroup === 'root' ? 'root' : parseGroupId(sortableGroup);
-  }
-
-  /** 'group-44' -> 44 */
-  function parseGroupId(sortableGroup: string | number | undefined): number {
-    return Number(String(sortableGroup).replace('group-', ''));
-  }
-
 </script>
 
-<DragDropProvider
-  {sensors}
-  modifiers={[RestrictToWindow]}
-  onDragStart={handleDragStart}
-  onDragEnd={handleDragEnd}
->
-  {#key listVersion}
-    <Droppable
-      id="root"
-      class="root sortable-list"
-      tag="ul"
-      collisionDetector={nestedListCollision}
-    >
-      {#each renderListState.root as item, index (item.id)}
-        {#if 'url' in item}
-          <TabItem
-            data={item}
-            sortableIndex={index}
-          />
-        {:else}
-          {@const childrenData = renderListState.groups[item.id] ?? []}
-          <TabGroup
-            data={item}
-            sortableIndex={index}
-            {childrenData}
-            sortableDisabled={activeInnerGroupSorting === item.id}
-          />
-        {/if}
-      {/each}
-    </Droppable>
-  {/key}
-
-  <DragOverlay
-    dropAnimation={{ duration: 250 }}
+{#key listVersion}
+  <Droppable
+    id="root"
+    class="root sortable-list"
+    tag="ul"
+    collisionDetector={nestedListCollision}
   >
-    {#snippet children(source)}
-      {#if source.type === 'tab'}
-        {@const itemData = tabs.find(t => t.id === source.id)!}
-        <TabItem 
-          data={itemData} 
-          sortableIndex={0}
-          isPickedUp
-          isDropping={source.status === 'dropping'}
+    {#each renderListState.root as item, index (item.id)}
+      {#if 'url' in item}
+        <TabItem
+          data={item}
+          sortableIndex={index}
         />
       {:else}
-        {@const itemData = groups.find(g => g.id === source.id)!}
-        {@const childrenData = $state.snapshot(tabs.filter(t => t.group_id === activeSortableItem?.id))}
         <TabGroup
-          data={itemData} 
-          sortableIndex={0}
-          isPickedUp
-          isDropping={source.status === 'dropping'}
-          {childrenData} 
+          data={item}
+          sortableIndex={index}
+          childrenData={renderListState.groups[item.id] ?? []}
         />
       {/if}
-    {/snippet}
-  </DragOverlay>
-
-</DragDropProvider>
+    {/each}
+  </Droppable>
+{/key}
 
 <TabPreview />
 <DragSelect />

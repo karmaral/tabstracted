@@ -150,3 +150,22 @@ export function computeTabDropIndex(t: TabDropTarget): number {
   const insertionPos = predId == null ? 0 : flatRest.indexOf(predId) + 1;
   return baseline + insertionPos;
 }
+
+/**
+ * Where to put several tabs that are dragged as one, given where the grabbed one
+ * was dropped: right after the `after` tab, or first, at `start`, if it's null.
+ */
+export function computeSelectionDrop(t: TabDropTarget, movedIds: number[]) {
+  // The grabbed tab doesn't count for `destInner` if it's still in the root list
+  const root = t.root.filter((item) => item.id !== t.movedTabId);
+  const target = { ...t, root };
+
+  const flat = flattenTabs(root, t.groupChildren).filter((id) => id !== t.movedTabId);
+  const predecessor = predecessorTabId(target);
+  const position = predecessor === null ? 0 : flat.indexOf(predecessor) + 1;
+
+  return {
+    after: flat.slice(0, position).findLast((id) => !movedIds.includes(id)) ?? null,
+    start: itemStartIndex(t.root[0]),
+  };
+}

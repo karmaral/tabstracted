@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { MenuOption } from '$types';
   import type { WorkspaceListRenderData } from '$types/render';
+  import { createDroppable } from '@dnd-kit/svelte';
+  import { pointerIntersection } from '@dnd-kit/collision';
+  import { CollisionPriority } from '@dnd-kit/abstract';
   import { EllipsisVertical } from '@steeze-ui/heroicons';
   import { EditableTitle } from '$features/ui';
   import { AlertDialog } from '$features/ui/dialog';
@@ -28,6 +31,18 @@
   let isOpen = $derived(data.window_id !== null);
   let titleRef: ReturnType<typeof EditableTitle> | undefined = $state();
   let confirmingDelete: boolean = $state(false);
+
+  const droppable = createDroppable({
+    get id() { return `workspace-${data.guid}`; },
+    type: 'workspace',
+    accept: ['tab', 'group'],
+    get data() { return { guid: data.guid }; },
+    // The tabs are already here
+    get disabled() { return active; },
+    // Only when the pointer is on it, and then over anything in the tab list
+    collisionDetector: pointerIntersection,
+    collisionPriority: CollisionPriority.Highest,
+  });
 
   const optionCallbacks: Record<string, () => void> = {
     'switch_to': () => switchToWorkspace(data.guid),
@@ -58,7 +73,12 @@
 
 </script>
 
-<div class="workspace-item" class:active>
+<div
+  class="workspace-item"
+  class:active
+  class:drop-target={droppable.isDropTarget}
+  {@attach droppable.attach}
+>
   <div class="content">
     <div class="title">
       <EditableTitle {title} renameAction={handleRename} bind:this={titleRef} />
@@ -95,6 +115,10 @@
   }
   .workspace-item.active {
     border-left: 1em solid white;
+  }
+  .workspace-item.drop-target {
+    background-color: oklch(from var(--theme-color-accent) .95 .04 h);
+    box-shadow: inset 0 0 0 2px var(--theme-color-accent);
   }
   .content {
     display: flex;

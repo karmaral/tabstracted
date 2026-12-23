@@ -85,9 +85,19 @@ function tabUrl(tab: Browser.tabs.Tab) {
 }
 
 /** Our own pages and empty tabs aren't part of a workspace. */
-function isSaveable(tab: Browser.tabs.Tab) {
+export function isSaveable(tab: Browser.tabs.Tab) {
   const url = tabUrl(tab);
   return isMeaningful(url) && !url.startsWith(browser.runtime.getURL('/'));
+}
+
+export function toSavedTab(tab: Browser.tabs.Tab): SavedTab {
+  return {
+    type: 'tab',
+    url: tabUrl(tab),
+    title: tab.title ?? '',
+    favicon_url: tab.favIconUrl,
+    pinned: tab.pinned,
+  };
 }
 
 /** The window's current tabs and groups in their saved form. Null if it can't be saved. */
@@ -108,13 +118,7 @@ async function readWindow(windowId: number): Promise<WorkspaceItem[] | null> {
   const savedGroups = new Map<number, SavedGroup>();
 
   for (const tab of win.tabs.filter(isSaveable)) {
-    const savedTab: SavedTab = {
-      type: 'tab',
-      url: tabUrl(tab),
-      title: tab.title ?? '',
-      favicon_url: tab.favIconUrl,
-      pinned: tab.pinned,
-    };
+    const savedTab = toSavedTab(tab);
 
     const group = groups.find((g) => g.id === tab.groupId);
     if (!group) {
@@ -276,6 +280,19 @@ const registry: RegistryModule = {
     link(windowId, add(undefined, []));
     await Promise.all([writeWorkspaces(), writeSession()]);
     registry.onChange([windowId]);
+    return windowId;
+  },
+  async append(guid, items) {
+    const workspace = workspaces[guid];
+    if (!workspace) return false;
+
+    const previous = workspace.items;
+    workspace.items = [...previous, ...items];
+    workspace.updated_at = Date.now();
+    await writeWorkspaces();
+    if (saveFailed) workspace.items = previous;
+    registry.onChange([]);
+    return !saveFailed;
   },
   async rename(guid, title) {
     const workspace = workspaces[guid];

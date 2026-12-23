@@ -246,6 +246,47 @@ export async function batchUngroupTabs(ids: number[]) {
   });
 }
 
+/** Puts the tabs together after another one, see `transfer.arrange` */
+export async function arrangeTabs(
+  ids: number[],
+  after: number | null,
+  start: number,
+  groupId: number | null,
+) {
+  await browser.runtime.sendMessage({
+    action: 'hub.tab.arrange',
+    payload: {
+      tab_ids: ids,
+      after,
+      start,
+      group_id: groupId,
+    },
+  });
+}
+
+/** @param groupId Set when the tabs are a whole group */
+export async function moveToWorkspace(guid: string, ids: number[], groupId?: number) {
+  await browser.runtime.sendMessage({
+    action: 'hub.tab.move_to_workspace',
+    payload: {
+      workspace_id: guid,
+      tab_ids: ids,
+      group_id: groupId,
+      window_id: currentWindowId.value,
+    },
+  });
+}
+
+export async function moveToNewWorkspace(ids: number[], groupId?: number) {
+  await browser.runtime.sendMessage({
+    action: 'hub.tab.move_to_new_workspace',
+    payload: {
+      tab_ids: ids,
+      group_id: groupId,
+    },
+  });
+}
+
 export async function reorderGroup(groupId: number, newPos: number) {
   await browser.runtime.sendMessage({
     action: 'hub.group.reorder',

@@ -1,5 +1,5 @@
 import type { GUID } from '$types/background/primitives';
-import type { Workspace } from '$types/models';
+import type { Workspace, WorkspaceItem } from '$types/models';
 import type { Notice, WorkspaceCandidate } from '$types/render';
 
 /** Everything that depends on browser ids, so it only holds until a restart. */
@@ -29,8 +29,10 @@ export interface RegistryModule {
   /** The notices meant for a window's page. Each one is only given once. */
   takeNotices(windowId: number): Promise<Notice[]>;
   saveNew(windowId: number, title?: string): Promise<void>;
-  /** Opens a new window that is already an empty workspace. */
-  createBlank(): Promise<void>;
+  /** Opens a new window that is already an empty workspace. Returns its id. */
+  createBlank(): Promise<number>;
+  /** Adds to a workspace that isn't open. Returns whether it could be saved. */
+  append(guid: GUID, items: WorkspaceItem[]): Promise<boolean>;
   rename(guid: GUID, title: string): Promise<void>;
   /** The window a workspace is open in. */
   findWindow(guid: GUID): number | null;

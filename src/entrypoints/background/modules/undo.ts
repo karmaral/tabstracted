@@ -148,7 +148,12 @@ const undo = {
       stack.push(entry);
       stack.splice(0, stack.length - MAX_ENTRIES);
     });
-    return { id: entry.id, windowId, title: tabs[0].title ?? '', amount: tabs.length };
+    return {
+      undo_id: entry.id,
+      window_id: windowId,
+      title: tabs[0].title ?? '',
+      amount: tabs.length,
+    };
   },
   /** Undoes a given closing, or the window's last one. Returns whether there was any. */
   async run(windowId: number, id?: string) {

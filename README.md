@@ -25,7 +25,8 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | Close         | ✔ | ✔ | 
 | Undo closing <br> (Ctrl+Z, optionally with history) | ✔ | ✔ |
 | Move to window | ✔ | ✔ |
-| Reorder       | ✔ | |
+| Move to workspace <br> (drag to the sidebar) | ✔ | ✔ |
+| Reorder       | ✔ | ✔ |
 | Add to group <br> (Ctrl+G for a new one) | ✔ | ✔ |
 | Suspend       | ✔ | ✔ |
 | Mute/Unmute   | ✔ | ✔ |
@@ -43,6 +44,7 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | Collapse/Expand | ✔ | |
 | Mute/Unmute | ✔ | |
 | Move to window | ✔ |  |
+| Move to workspace | ✔ | |
 
 ## Tests
 

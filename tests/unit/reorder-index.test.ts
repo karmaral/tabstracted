@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeReorderIndex,
+  computeSelectionDrop,
   computeTabDropIndex,
 } from '../../src/entrypoints/tabstracted/features/content-view/tabs/reorder-index';
 import type { GroupRenderData, TabRenderData } from '../../src/types/render';
@@ -76,5 +77,34 @@ describe('computeTabDropIndex', () => {
       destInner: 2,
     });
     expect(move([1, 2, 5], [2], index)).toEqual([1, 2, 5]);
+  });
+});
+
+describe('computeSelectionDrop', () => {
+  const drop = (movedTabId: number, movedIds: number[], destContainer: 'root' | number, destInner: number) => (
+    computeSelectionDrop({ root, groupChildren, movedTabId, destContainer, destInner }, movedIds)
+  );
+
+  it('goes after the tab above the grabbed one', () => {
+    expect(drop(1, [1, 6], 'root', 2).after).toBe(5);
+    expect(drop(5, [5, 6], 'root', 1).after).toBe(1);
+  });
+
+  it('skips tabs that are being moved too', () => {
+    // 6 lands after 5, which moves along
+    expect(drop(6, [5, 6], 'root', 3).after).toBe(4);
+    expect(drop(2, [2, 3], 100, 2).after).toBe(4);
+  });
+
+  it('goes first when nothing is above', () => {
+    expect(drop(6, [5, 6], 'root', 0)).toEqual({ after: null, start: 0 });
+    expect(drop(5, [1, 5], 'root', 1).after).toBeNull();
+  });
+
+  it('starts after hidden pinned tabs', () => {
+    const shifted = [tab(1, 2), tab(5, 3)];
+    expect(computeSelectionDrop({
+      root: shifted, groupChildren: {}, movedTabId: 5, destContainer: 'root', destInner: 0,
+    }, [5])).toEqual({ after: null, start: 2 });
   });
 });

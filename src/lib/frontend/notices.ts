@@ -36,6 +36,9 @@ export function showNotice(notice: Notice, undo: (id: string) => void) {
       });
       break;
     }
+    case 'tabs_moved':
+      toast(`Moved ${notice.amount} tab${notice.amount === 1 ? '' : 's'} to “${notice.title}”`);
+      break;
     case 'save_failed':
       toast.error("Couldn't save your workspaces", {
         // Replaces the previous one instead of piling up

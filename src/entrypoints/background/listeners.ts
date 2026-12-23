@@ -3,6 +3,7 @@ import registry from './modules/registry';
 import settingsModule from './modules/settings';
 import renderModule from './modules/render';
 import tabsModule from './modules/tabs';
+import transfer from './modules/transfer';
 import undo from './modules/undo';
 import tabstracted from './tabstracted';
 import { createHubTab } from '$libB/utils';
@@ -10,7 +11,7 @@ import { createHubTab } from '$libB/utils';
 async function closeTabs(ids: number[]) {
   const closed = await undo.recordClosing(ids);
   await browser.tabs.remove(ids);
-  if (closed) renderModule.offerUndo(closed);
+  if (closed) renderModule.showNow({ type: 'tabs_closed', ...closed });
 }
 
 async function onActionClicked() {
@@ -117,6 +118,26 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       break;
     case 'hub.tab.reorder_batch':
       await browser.tabs.move(payload.tab_ids, { index: payload.new_pos });
+      response = true;
+      break;
+    case 'hub.tab.arrange':
+      await transfer.arrange(payload.tab_ids, payload.after, payload.start, payload.group_id);
+      response = true;
+      break;
+    case 'hub.tab.move_to_workspace': {
+      await registry.ready();
+      const { workspace_id: guid, window_id: windowId } = payload;
+      const amount = await transfer.toWorkspace(guid, payload.tab_ids, payload.group_id);
+      const title = registry.list().find((w) => w.guid === guid)?.title;
+      if (amount && title) {
+        renderModule.showNow({ type: 'tabs_moved', window_id: windowId, title, amount });
+      }
+      response = true;
+      break;
+    }
+    case 'hub.tab.move_to_new_workspace':
+      await registry.ready();
+      await transfer.toNewWorkspace(payload.tab_ids, payload.group_id);
       response = true;
       break;
     case 'hub.tab.move_to_window':

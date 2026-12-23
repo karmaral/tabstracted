@@ -30,22 +30,6 @@ A summary of the window's tabs. Where it goes in the UI is still to be decided.
 
 Closing or suspending what it finds would be the natural next step.
 
-## Dragging the selection
-
-Selecting by dragging is done, see
-[`DragSelect.svelte`](../src/entrypoints/tabstracted/features/content-view/tabs/DragSelect.svelte).
-What's left is moving the selection:
-
-- **Drag the whole selection.** Grabbing a selected tab takes them all. The
-  overlay is one card ("3 tabs") and the others fade out in the list.
-- **Drop on a sidebar workspace.** `DragDropProvider` has to wrap the sidebar
-  too, not just the tab list. Workspaces are plain droppables that accept tabs,
-  not sortables. If the workspace is open, the tabs move to its window. If it's
-  closed, they're added to its saved items and closed here.
-- **Drop on an empty slot** at the end of the sidebar list, shown while dragging,
-  to make a new workspace out of them. It opens in its own window, with the name
-  ready to be edited like the + button does.
-
 ## YouTube progress
 
 How much of a video was watched, on its tab. Nice to have, after the rest.
@@ -56,8 +40,8 @@ How much of a video was watched, on its tab. Nice to have, after the rest.
 
 ## Undo
 
-Only closing tabs can be undone. Next could be moving, grouping and ungrouping,
-and deleting a workspace.
+Only closing tabs can be undone. Next could be moving to a workspace, reordering,
+grouping and ungrouping, and deleting a workspace.
 
 ## Workspaces
 

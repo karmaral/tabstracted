@@ -9,6 +9,8 @@ library in specific, intentional ways.
 - [The pieces](#the-pieces)
 - [How a drag flows](#how-a-drag-flows)
 - [The hard problems (and the dead-ends we ruled out)](#the-hard-problems-and-the-dead-ends-we-ruled-out)
+- [Dragging a selection](#dragging-a-selection)
+- [Dropping on the sidebar](#dropping-on-the-sidebar)
 - [Tuning knobs](#tuning-knobs)
 - [Known limitations](#known-limitations)
 
@@ -53,7 +55,8 @@ ownership of the DOM and with CSS's inability to transition a content-driven
 | [`ui/sortable/collision.ts`](../src/entrypoints/tabstracted/features/ui/sortable/collision.ts) | `nestedListCollision` — the custom collision detector. |
 | [`ui/sortable/Droppable.svelte`](../src/entrypoints/tabstracted/features/ui/sortable/Droppable.svelte) | Thin wrapper turning any element into a dnd-kit droppable (the container `<ul>`s). |
 | [`content-view/Item.svelte`](../src/entrypoints/tabstracted/features/content-view/Item.svelte) | Shared item shell. Calls `createSortable` — used by root tabs, groups, **and** group-child tabs. |
-| [`content-view/tabs/TabList.svelte`](../src/entrypoints/tabstracted/features/content-view/tabs/TabList.svelte) | The `DragDropProvider`, the root droppable, drag lifecycle handlers, the remount. |
+| [`content-view/tabs/TabList.svelte`](../src/entrypoints/tabstracted/features/content-view/tabs/TabList.svelte) | The root droppable, keeping the list in sync with the browser, the remount. |
+| [`tab-drag/TabDragProvider.svelte`](../src/entrypoints/tabstracted/features/tab-drag/TabDragProvider.svelte) | The `DragDropProvider`, around the list **and** the sidebar. Drag lifecycle handlers and the overlay. |
 | [`content-view/tabs/TabGroup.svelte`](../src/entrypoints/tabstracted/features/content-view/tabs/TabGroup.svelte) | A group: its outer item plus the inner droppable list and `.inner-container`. |
 | [`content-view/tabs/reorder-index.ts`](../src/entrypoints/tabstracted/features/content-view/tabs/reorder-index.ts) | Pure functions mapping a UI drop to a `browser.tabs.move` index. |
 | [`content-view/tabs/animate-height.ts`](../src/entrypoints/tabstracted/features/content-view/tabs/animate-height.ts) | `syncDragHeight` — smooths group height changes during a drag. |
@@ -159,6 +162,27 @@ so genuine changes are always seen and our own frames don't feed back. Each
 change **re-targets** from wherever the container currently sits (the in-flight
 overridden height when an animation is running; the previous natural height
 otherwise) to the new natural height, so fast changes chain smoothly.
+
+## Dragging a selection
+
+Grabbing a selected tab takes the whole selection, in `renderListState.draggedIds`.
+dnd-kit only knows about the grabbed one: it sorts as usual, while the others stay
+in place, faded. On drop, `computeSelectionDrop` finds the tab they all go after,
+and the background's `transfer.arrange` puts them there one by one.
+
+## Dropping on the sidebar
+
+Workspaces and the "New workspace" slot are plain droppables, not sortables, so
+`OptimisticSortingPlugin` ignores them and nothing in the sidebar moves. They use
+`pointerIntersection` with the highest priority: only when the pointer is on one,
+but then over anything in the list, which always has a closest corner.
+
+- The slot is always mounted, and hidden until a drag starts, because dnd-kit
+  measures it then.
+- Over the sidebar the overlay is hidden and `DragCard` follows the pointer
+  instead. A whole row would cover the workspaces.
+- An open workspace gets the tabs in its window. A closed one gets them in its
+  saved items, and they're only closed here once that was saved.
 
 ## Tuning knobs
 

@@ -2,7 +2,7 @@
   import { init, refresh } from '$libF/middleware.svelte';
   import { MainView } from '$features/content-view';
   import Sidebar from '$features/sidebar';
-  import SettingsWindow from '$features/settings-window';
+  import TabDragProvider from '$features/tab-drag/TabDragProvider.svelte';
   import { MenuHandler } from '$features/ui/menu';
   import { Toaster } from 'svelte-sonner';
 
@@ -23,10 +23,12 @@
 
 <MenuHandler />
 <Toaster position="bottom-right" style="font-family: var(--theme-font), system-ui, sans-serif" />
-<div class="layout">
-  <Sidebar />
-  <MainView />
-</div>
+<TabDragProvider>
+  <div class="layout">
+    <Sidebar />
+    <MainView />
+  </div>
+</TabDragProvider>
 
 <style>
 </style>

@@ -214,14 +214,11 @@ const render: RenderModule = {
   async announceNotices() {
     await send({ action: 'update:notices_available', payload: {} });
   },
-  /** Only useful right after closing, so unlike other notices it isn't queued. */
-  async offerUndo({ id, windowId, title, amount }) {
+  /** For notices that only make sense right away, so they aren't queued. */
+  async showNow(notice) {
     await send({
       action: 'update:notices',
-      payload: {
-        data: [{ type: 'tabs_closed', window_id: windowId, undo_id: id, title, amount }],
-        target_window_id: windowId,
-      },
+      payload: { data: [notice], target_window_id: notice.window_id },
     });
   },
   async announceUndone(windowId) {

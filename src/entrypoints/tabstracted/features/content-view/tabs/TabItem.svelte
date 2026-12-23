@@ -45,7 +45,12 @@
   let src = $derived(`${data.favicon_url || ''}`);
 
   let selected =  $derived(selectedTabs.array.includes(id));
-  let tabStates: Record<string, boolean> = $derived({ selected, suspended });
+  /** Goes along with another tab that's being dragged */
+  let companion = $derived(
+    !isPickedUp && renderListState.dragging
+    && renderListState.draggedIds.length > 1 && renderListState.draggedIds.includes(id)
+  );
+  let tabStates: Record<string, boolean> = $derived({ selected, suspended, companion });
 
   let classes = $derived.by(() => {
     const keys = Object.keys(tabStates);

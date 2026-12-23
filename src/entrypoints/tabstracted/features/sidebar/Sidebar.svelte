@@ -3,6 +3,7 @@
   import { Icon } from '@steeze-ui/svelte-icon';
   import { Plus } from '@steeze-ui/heroicons';
   import { SidebarList } from '.';
+  import NewWorkspaceSlot from './NewWorkspaceSlot.svelte';
   import { LoadingWidget } from '$features/ui';
   import { newBlankWorkspace } from '$libF/middleware.svelte';
   import SettingsWindow from '$features/settings-window';
@@ -33,6 +34,7 @@
       >
         <Icon src={Plus} size="1em" stroke-width={2} />
       </button>
+      <NewWorkspaceSlot />
     </div>
     <div class="sidebar-actions">
       <SettingsWindow />
@@ -65,6 +67,7 @@
     text-align: center;
   }
   .workspace-actions {
+    position: relative;
     display: flex;
     flex-direction: column;
   }
