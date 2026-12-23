@@ -1,3 +1,4 @@
+import type { ExtensionActionMessage } from '$types';
 import type {
   GroupRenderData,
   RenderModule,
@@ -6,27 +7,29 @@ import type {
   WorkspaceListRenderData,
   WorkspaceRenderData,
 } from '$types/render';
-import type { Tab, TabAttributes, Group, GroupAttributes, Workspace } from '$types/models';
+import type { Tab, TabAttributes, Group, GroupAttributes } from '$types/models';
 import settings from './settings';
-import { CurrentRegistry, default as registry, WorkspaceRegistry } from './registry';
-import { GUID } from '$lib/background/utils';
+import registry from './registry';
+import { workspaceTabs } from './match';
+
+/** Fails when no Tabstracted page is open to receive it, which is fine. */
+async function send(message: ExtensionActionMessage) {
+  try {
+    await browser.runtime.sendMessage(message);
+  } catch {}
+}
 
 
 const render: RenderModule = {
   queue: [],
   lastUpdate: null,
   workspaceList() {
-    const workspaces = Object.entries(registry.cache.current.workspaces);
-    return workspaces.map(entry => {
-      const guid = entry[0];
-      const w = entry[1]
-      return {
-        guid,
-        title: w.attributes.title,
-        tabs: w.tabs.length,
-        groups: w.groups.length,
-      } as WorkspaceListRenderData
-    });
+    return registry.list().map((w) => ({
+      guid: w.guid,
+      title: w.title,
+      tabs: workspaceTabs(w).length,
+      groups: w.items.filter((item) => item.type === 'group').length,
+    }));
   },
   serializeTabData(tabs) {
     const result: Tab[] = [];
@@ -36,7 +39,6 @@ const render: RenderModule = {
         id: tab.id!,
         index: tab.index,
         attributes: {} as TabAttributes,
-        fingerprint: undefined,
       };
 
       if ('url' in tab) { // tab is Browser.tabs.Tab
@@ -138,28 +140,9 @@ const render: RenderModule = {
     return groupList;
   },
   async createRenderData(windowId) {
-    const workspace_list = render.workspaceList();
-    if (!windowId) return { workspace_list };
+    await registry.ready();
+    const workspace = registry.getByWindow(windowId);
 
-    const workspaceGuid = WorkspaceRegistry.identify(windowId);
-
-    if (workspaceGuid) {
-      const workspace = CurrentRegistry.getWorkspace(workspaceGuid)!;
-
-      const tabs = render.tabList(workspace.tabs);
-      const groups = render.groupList(workspace.groups, workspace.tabs);
-
-      const current_workspace: WorkspaceRenderData = {
-        guid: workspace.guid,
-        title: workspace.attributes.title || '',
-        tabs,
-        groups,
-      };
-
-      return { current_workspace, workspace_list };
-    }
-
-    // Populate with current window's tabs if there's no workspace found
     const browserTabs = await browser.tabs.query({ windowId });
     const browserGroups = await browser.tabGroups.query({ windowId });
 
@@ -170,13 +153,17 @@ const render: RenderModule = {
     const groups = render.groupList(serializedGroups, serializedTabs);
 
     const current_workspace: WorkspaceRenderData = {
-      guid: GUID(),
-      title: 'Unsaved Workspace', // TODO: i18n this string
+      guid: workspace?.guid ?? null,
+      title: workspace?.title ?? 'Unsaved Workspace', // TODO: i18n this string
       tabs,
       groups,
     };
 
-    return { current_workspace, workspace_list };
+    return {
+      current_workspace,
+      workspace_list: render.workspaceList(),
+      candidates: registry.getCandidates(windowId),
+    };
   },
   // throttleRenderUpdate(windowId) {
   //   if (!render.last_update) {
@@ -205,7 +192,14 @@ const render: RenderModule = {
         target_window_id: windowId,
       }
     }
-    await browser.runtime.sendMessage(updateData);
+    await send(updateData);
+  },
+  async updateWorkspaceList() {
+    await registry.ready();
+    await send({
+      action: 'update:workspace_list',
+      payload: { data: render.workspaceList() },
+    });
   },
   async createWindowsRenderData() {
     const allWindows = await browser.windows.getAll({
@@ -231,7 +225,7 @@ const render: RenderModule = {
       action: 'update:windows',
       payload: { data }
     };
-    await browser.runtime.sendMessage(updateData);
+    await send(updateData);
   }
 }
 

@@ -1,31 +1,38 @@
+import type { GUID } from '$types/background/primitives';
 
-export interface RegistryEntry {
-  fingerprint: string | undefined;
-  attributes: unknown;
-};
+/* Saved data. Holds no browser ids, order is given by the arrays. */
+
+export interface SavedTab {
+  type: 'tab';
+  url: string;
+  title: string;
+  favicon_url?: string;
+  pinned: boolean;
+}
+
+export interface SavedGroup {
+  type: 'group';
+  title: string;
+  color: Browser.tabGroups.Color;
+  collapsed: boolean;
+  tabs: SavedTab[];
+}
+
+export type WorkspaceItem = SavedTab | SavedGroup;
 
 export interface Workspace {
   guid: GUID;
-  tabs: Tab[];
-  groups: Group[];
-  attributes: WorkspaceAttributes;
-};
+  title: string;
+  created_at: number;
+  updated_at: number;
+  items: WorkspaceItem[];
+}
 
-export interface WorkspaceAttributes {
-  title?: string;
-};
-
-export interface Window {
-  id: number;
-  guid: GUID;
-  workspace_guid: GUID | undefined;
-};
+/* Live data, as read from the browser */
 
 export interface Group {
   id: number;
   window_id: number;
-  window_guid?: GUID | undefined;
-  group_guid?: GUID | undefined;
   attributes: GroupAttributes;
 };
 
@@ -39,11 +46,8 @@ export interface GroupAttributes {
 export interface Tab {
   id: number;
   index: number;
-  fingerprint: number | undefined;
   group_id?: number;
   window_id?: number;
-  window_guid?: GUID | undefined;
-  group_guid?: GUID | undefined;
   attributes: TabAttributes;
 }
 

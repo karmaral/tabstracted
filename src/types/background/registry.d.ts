@@ -1,72 +1,33 @@
 import type { GUID } from '$types/background/primitives';
-import type { Tab, Window, Workspace } from '$types/models';
+import type { Workspace } from '$types/models';
+import type { WorkspaceCandidate } from '$types/render';
 
-export interface RegistryQueryOptions {
-  target?: 'tabs' | 'groups' | 'windows' | 'workspaces';
-  includeAll?: boolean;
-  mapTo?: string;
-  [key?: string]: unknown
+/** Everything that depends on browser ids, so it only holds until a restart. */
+export interface RegistrySession {
+  /** Whether open windows were already matched since the browser started. */
+  relinked: boolean;
+  /** window id -> the workspace that lives in it */
+  links: Record<number, GUID>;
+  /** window id -> workspaces it could be, waiting for the user to decide */
+  candidates: Record<number, { guid: GUID; missing: number }[]>;
 }
 
-export type RegistryType = 'current' | 'previous' | 'deleted';
-
-interface RegistryBlock {
-  tabs: {
-    [key: GUID]: Tab;
-  };
-  groups: {};
-  windows: {
-    [key: GUID]: Window;
-  };
-  workspaces: {
-    [key: GUID]: Workspace;
-  };
-};
-interface PreviousRegistryBlock extends RegistryBlock {
-  tabs: RegistryBlock['tabs'] | null;
-  groups: RegistryBlock['groups'] | null;
-  windows: RegistryBlock['windows'] | null;
-  workspaces: RegistryBlock['workspaces'] | null;
-};
-
-interface PendingRegistryBlock extends RegistryBlock {
-  tabs: Tab[];
-  groups: Group[];
-  windows: Window[];
-  workspaces: Workspace[];
-};
-
 export interface RegistryModule {
-  cache: {
-    current: RegistryBlock;
-    removed: RegistryBlock;
-    previous: PreviousRegistryBlock;
-    pending: PendingRegistryBlock;
-    clear(): void;
-  };
-  query(query: RegistryQueryOptions, registry: RegistryType = 'current'): any | any[];
-  workspaces: {
-    init(): Promise<void>;
-    identify(windowId: number): GUID | null;
-  };
-  windows: {};
-  tabs: {
-    init(): Promise<void>;
-    updateProps(guid: GUID, newProps: { [key: string]: unknown }): Promise<void>;
-    syncIndex(guid: GUID): Promise<void>;
-    syncAllIndices(options?: { fromIndex: number }): Promise<void>;
-    updateFingerprint(updateData: Tab): Promise<void | null>;
-    add(addData: Tab): Promise<void | null>;
-    /**
-     * Moves the tab from the `current` registry into the `removed` one.
-     */
-    remove(id: number | number[]): Promise<void | number>
-    /**
-     * Writes the currently cached tab registry to the browser storage.
-     */
-    writeToStorage(): Promise<void>;
-  };
-  listeners: {
-    tabUpdated(id: number, tab: chrome.tabs.Tab): Promise<void>;
-  };
+  /** Called after changes, with the windows whose own workspace changed. */
+  onChange(windowIds: number[]): void;
+  /** Loads the stored data. Await it before using anything else. */
+  ready(): Promise<void>;
+  list(): Workspace[];
+  getByWindow(windowId: number): Workspace | null;
+  getCandidates(windowId: number): WorkspaceCandidate[];
+  saveNew(windowId: number, title?: string): Promise<void>;
+  rename(guid: GUID, title: string): Promise<void>;
+  /** Links the window to one of its candidates, or to none with `null`. */
+  resolveCandidates(windowId: number, guid: GUID | null): Promise<void>;
+  /** Saves the window's workspace once its tabs stop changing. */
+  scheduleSync(windowId: number): void;
+  tabOpened(windowId: number): void;
+  windowOpened(windowId: number): Promise<void>;
+  windowClosing(windowId: number): void;
+  windowClosed(windowId: number): Promise<void>;
 }

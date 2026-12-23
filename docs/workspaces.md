@@ -1,0 +1,60 @@
+# Workspaces: saving and re-linking
+
+How a window becomes a saved workspace, and how it finds its way back to it
+after a restart.
+
+## The problem
+
+Tab, group and window ids are reassigned every time the browser restarts, and
+Chrome has no way to attach a lasting value to a tab or window (Firefox does,
+with `sessions.setTabValue()` / `setWindowValue()`). So nothing we save can rely
+on them.
+
+Instead of identifying individual tabs, we identify the **window**, by how much
+its URLs overlap with a saved workspace. Once linked, the open window is the
+truth and the workspace follows it.
+
+## The pieces
+
+| File | Role |
+| --- | --- |
+| [`modules/registry.ts`](../src/entrypoints/background/modules/registry.ts) | Holds the workspaces and which window each one lives in. Saves, syncs, links. |
+| [`modules/match.ts`](../src/entrypoints/background/modules/match.ts) | Pure functions that score windows against workspaces. |
+| [`content-view/MatchPrompt.svelte`](../src/entrypoints/tabstracted/features/content-view/MatchPrompt.svelte) | Asks when a match isn't clear. |
+
+## What is stored
+
+| Where | What | Survives a restart |
+| --- | --- | :---: |
+| `storage.local` → `workspaces` | `{ version, workspaces }`, each with a `guid`, title, dates and `items` | ✔ |
+| `storage.session` → `workspace_session` | window id → workspace links, and unanswered prompts | |
+
+`items` is an ordered list of tabs and groups, and a group holds its own ordered
+tabs. Order comes from the arrays, so there are no indexes to keep in sync.
+Muted, suspended and browser ids are live state, so they aren't saved. Neither
+are our own pages, blank and new-tab pages, or incognito windows.
+
+## Live updates
+
+Tab and group events call `scheduleSync(windowId)`, which rewrites the linked
+workspace once the events stop. When a window closes, its tabs are removed one
+by one: `windowClosing()` blocks syncing so that doesn't empty the workspace.
+
+## Re-linking
+
+Runs once per browser start after tabs stop being created, and again for windows
+opened later with more than one tab (e.g. a reopened window).
+
+The score goes from 0 (nothing in common) to 1 (same tabs). A tab counts fully
+when its URL matches, and a little when only its host does.
+
+- **0.7 or more, and clearly ahead of any other option:** linked quietly. An
+  exact match always counts as clearly ahead of an inexact one.
+- **0.3 or more:** the window shows a prompt.
+- **Less:** unrelated, the window stays unsaved.
+
+## Known limitations
+
+- Linking makes the window the truth, so saved tabs that aren't open in it are
+  dropped. The prompt says how many, a quiet link doesn't.
+- Two workspaces with the same tabs always ask.

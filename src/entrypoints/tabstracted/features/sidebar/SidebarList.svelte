@@ -1,16 +1,14 @@
 <script lang="ts">
-  import { workspaceList } from '$states';
+  import { currentWorkspace, workspaceList } from '$states';
   import { ScrollArea } from '$features/ui';
   import { SidebarItem } from '.';
 
-  let activeIds: string[] = $state([]);
- 
 </script>
 
 <div class="workspace-list">
   <ScrollArea>
-    {#each workspaceList as data}
-      <SidebarItem {data} active={activeIds.includes(data.id as string)}/>
+    {#each workspaceList.value as data (data.guid)}
+      <SidebarItem {data} active={data.guid === currentWorkspace.value.guid}/>
     {/each}
   </ScrollArea>
 </div>

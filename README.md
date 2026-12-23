@@ -12,9 +12,9 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | Functionality | Status |
 | --- | :---: |
 | Display current window's tabs | ✔ |
-| Save current window as Workspace |   |
+| Save current window as Workspace | ✔ |
 | Open workspace |   |
-| Auto-detect open Workspaces  |   |
+| Auto-detect open Workspaces  | ✔ |
 
 ### Tabs
 | Functionality | Single | Batch |
@@ -45,6 +45,7 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 Design notes for the trickier subsystems live in [`docs/`](docs/):
 
 - [Drag-and-drop tab sorting](docs/drag-and-drop.md) — how nested tab/group reordering works and why.
+- [Workspaces](docs/workspaces.md) — how windows are saved, and matched again after a restart.
 
 ------
 

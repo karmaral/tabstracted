@@ -15,7 +15,7 @@
   let title = $derived(data.title);
 
   function handleRename(newVal: string): void {
-    renameWorkspace(data.id, newVal);
+    renameWorkspace(data.guid, newVal);
   }
 
 </script>
@@ -24,7 +24,7 @@
   <div class="content">
     <div class="title">
       <EditableTitle {title} renameAction={handleRename}/>
-      <span class="info"></span>
+      <span class="info">{data.tabs} tab{data.tabs === 1 ? '' : 's'}</span>
     </div>
     <button class="actions-btn" aria-label="Options"></button>
     <div class="actions">

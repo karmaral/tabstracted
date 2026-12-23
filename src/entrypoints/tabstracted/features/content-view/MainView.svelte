@@ -3,6 +3,7 @@
   import { undoLastAction } from '$libF/middleware.svelte';
   import { Header, ContentFrame } from '$features/content-view';
   import { LoadingWidget } from '$features/ui';
+  import MatchPrompt from './MatchPrompt.svelte';
   import TabList from './tabs';
   import BatchActionsBar from './batch-action-bar';
 
@@ -48,6 +49,7 @@
 <main>
   {#if storageLoaded.value && currentWorkspace.value}
     <Header />
+    <MatchPrompt />
     <div>
       <button onclick={createTestData}>Test</button>
       <span>active: {debugDnDState.active} | over: {debugDnDState.over}</span>

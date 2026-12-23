@@ -28,6 +28,7 @@ export const menuState = $state(defaultMenuState);
 export const renderData: RenderData = $state({
   current_workspace: {} as WorkspaceRenderData,
   workspace_list: [] as WorkspaceListRenderData[],
+  candidates: [],
 } as RenderData);
 
 function createWorkspaceListDerived() {

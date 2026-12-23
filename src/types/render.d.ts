@@ -1,4 +1,4 @@
-import type { Tab, Group, Workspace } from '$types/models';
+import type { Tab, Group } from '$types/models';
 
 export interface TabRenderData {
   guid?: string;
@@ -40,8 +40,16 @@ export interface WorkspaceListRenderData {
   tabs: number;
   groups: number;
 }
-export interface WorkspaceRenderData {
+/** A saved workspace the current window might be. */
+export interface WorkspaceCandidate {
   guid: string;
+  title: string;
+  /** Saved tabs that aren't open in the window. */
+  missing: number;
+}
+export interface WorkspaceRenderData {
+  /** Null while the window isn't saved as a workspace */
+  guid: string | null;
   title: string;
   tabs: TabRenderData[];
   groups: GroupRenderData[];
@@ -49,6 +57,7 @@ export interface WorkspaceRenderData {
 export interface RenderData {
   current_workspace: WorkspaceRenderData;
   workspace_list: WorkspaceListRenderData[];
+  candidates: WorkspaceCandidate[];
 }
 
 export interface RenderModule {
@@ -59,8 +68,9 @@ export interface RenderModule {
   tabList(tabs: Tab[]): TabRenderData[];
   serializeGroupData(groups: Browser.tabGroups.TabGroup[]): Group[];
   groupList(groups: Group[], tabs: Tab[]): GroupRenderData[];
-  createRenderData(windowId: number): Promise<Partial<RenderData>>;
+  createRenderData(windowId: number): Promise<RenderData>;
   updateRenderData(windowId: number): Promise<void>
+  updateWorkspaceList(): Promise<void>;
   createWindowsRenderData(): Promise<WindowRenderData[]>;
   updateWindowsRenderData(): Promise<void>
 }

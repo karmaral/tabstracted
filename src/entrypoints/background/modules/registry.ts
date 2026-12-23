@@ -1,998 +1,260 @@
-import type { PendingRegistryBlock, PreviousRegistryBlock, RegistryBlock, RegistryModule } from '$types/background/registry';
-import type { Window, Tab, TabAttributes, Workspace, Group } from '$types/models';
-import type { Fingerprint, GUID as tGUID } from '$types/background/primitives';
-import { GUID, isIterable, stringToHash, isEmpty } from '$libB/utils';
+import type { RegistryModule, RegistrySession } from '$types/background/registry';
+import type { SavedGroup, SavedTab, Workspace, WorkspaceItem } from '$types/models';
+import { GUID } from '$libB/utils';
+import { isMeaningful, matchWindows } from './match';
 
-interface TabRegistryQueryParams {
-  id?: number;
-  index?: number;
-  fingerprint?: Fingerprint;
+/**
+ * Saved workspaces, and which open window each one lives in.
+ * See docs/workspaces.md
+ */
+
+/** Persisted: the workspaces themselves. */
+const WORKSPACES_KEY = 'workspaces';
+/** Cleared by the browser on restart, just like the window ids it holds. */
+const SESSION_KEY = 'workspace_session';
+const STORAGE_VERSION = 1;
+
+/** Tab events come in bursts, wait for them to end before saving. */
+const SYNC_DELAY = 300;
+/** Restoring a session creates tabs over time, wait for it to end before matching. */
+const RELINK_DELAY = 1500;
+
+let workspaces: Record<string, Workspace> = {};
+let session: RegistrySession = { relinked: false, links: {}, candidates: {} };
+
+const syncTimers = new Map<number, ReturnType<typeof setTimeout>>();
+const closingWindows = new Set<number>();
+let relinkTimer: ReturnType<typeof setTimeout> | undefined;
+const windowsToRelink = new Set<number>();
+let loading: Promise<void> | undefined;
+
+async function load() {
+  const [local, stored] = await Promise.all([
+    browser.storage.local.get(WORKSPACES_KEY),
+    browser.storage.session.get(SESSION_KEY),
+  ]);
+  const saved = local[WORKSPACES_KEY] as { workspaces: typeof workspaces } | undefined;
+  workspaces = saved?.workspaces ?? {};
+  session = (stored[SESSION_KEY] as RegistrySession | undefined) ?? session;
+
+  if (!session.relinked) scheduleRelink();
 }
 
-export class CurrentRegistry {
-  static workspaces = {} as { [key: tGUID]: Workspace };
-  static windows = {} as { [key: tGUID]: Window };
-  static groups = {} as { [key: tGUID]: Group };
-  static tabs = {} as { [key: tGUID]: Tab };
-
-  static getWorkspace(guid: tGUID): Workspace | null; 
-  static getWorkspace(guid: tGUID[]): Workspace[] | null;
-  static getWorkspace<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Workspace[] = [];
-      guid.forEach(g => {
-        if (!CurrentRegistry.workspaces.hasOwnProperty(g)) return;
-        result.push(CurrentRegistry.workspaces[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!CurrentRegistry.workspaces.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return CurrentRegistry.workspaces[guid as tGUID];
-  }
-
-  static getWindow(guid: tGUID): Window | null; 
-  static getWindow(guid: tGUID[]): Window[] | null;
-  static getWindow<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Window[] = [];
-      guid.forEach(g => {
-        if (!CurrentRegistry.windows.hasOwnProperty(g)) return;
-        result.push(CurrentRegistry.windows[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!CurrentRegistry.windows.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return CurrentRegistry.windows[guid as tGUID];
-  }
-
-  static getGroup(guid: tGUID): Group | null; 
-  static getGroup(guid: tGUID[]): Group[] | null;
-  static getGroup<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Group[] = [];
-      guid.forEach(g => {
-        if (!CurrentRegistry.groups.hasOwnProperty(g)) return;
-        result.push(CurrentRegistry.groups[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!CurrentRegistry.groups.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return CurrentRegistry.groups[guid as tGUID];
-  }
-
-  static getTab(guid: tGUID): Tab | null; 
-  static getTab(guid: tGUID[]): Tab[] | null;
-  static getTab<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Tab[] = [];
-      guid.forEach(g => {
-        if (!CurrentRegistry.tabs.hasOwnProperty(g)) return;
-        result.push(CurrentRegistry.tabs[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!CurrentRegistry.tabs.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return CurrentRegistry.tabs[guid as tGUID];
-  }
+function writeWorkspaces() {
+  return browser.storage.local.set({
+    [WORKSPACES_KEY]: { version: STORAGE_VERSION, workspaces },
+  });
 }
 
-export class RemovedRegistry {
-  static workspaces = {} as { [key: tGUID]: Workspace };
-  static windows = {} as { [key: tGUID]: Window };
-  static groups = {} as { [key: tGUID]: Group };
-  static tabs = {} as { [key: tGUID]: Tab };
-
-  static getWorkspace(guid: tGUID): Workspace | null; 
-  static getWorkspace(guid: tGUID[]): Workspace[] | null;
-  static getWorkspace<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Workspace[] = [];
-      guid.forEach(g => {
-        if (!RemovedRegistry.workspaces.hasOwnProperty(g)) return;
-        result.push(RemovedRegistry.workspaces[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!RemovedRegistry.workspaces.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return RemovedRegistry.workspaces[guid as tGUID];
-  }
-
-  static getWindow(guid: tGUID): Window | null; 
-  static getWindow(guid: tGUID[]): Window[] | null;
-  static getWindow<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Window[] = [];
-      guid.forEach(g => {
-        if (!RemovedRegistry.windows.hasOwnProperty(g)) return;
-        result.push(RemovedRegistry.windows[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!RemovedRegistry.windows.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return RemovedRegistry.windows[guid as tGUID];
-  }
-
-  static getGroup(guid: tGUID): Group | null; 
-  static getGroup(guid: tGUID[]): Group[] | null;
-  static getGroup<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Group[] = [];
-      guid.forEach(g => {
-        if (!RemovedRegistry.groups.hasOwnProperty(g)) return;
-        result.push(RemovedRegistry.groups[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!RemovedRegistry.groups.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return RemovedRegistry.groups[guid as tGUID];
-  }
-
-  static getTab(guid: tGUID): Tab | null; 
-  static getTab(guid: tGUID[]): Tab[] | null;
-  static getTab<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Tab[] = [];
-      guid.forEach(g => {
-        if (!PreviousRegistry.tabs.hasOwnProperty(g)) return;
-        result.push(PreviousRegistry.tabs[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!PreviousRegistry.tabs.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return PreviousRegistry.tabs[guid as tGUID];
-  }
+function writeSession() {
+  return browser.storage.session.set({ [SESSION_KEY]: session });
 }
 
-export class PreviousRegistry {
-  static workspaces = {} as { [key: tGUID]: Workspace };
-  static windows = {} as { [key: tGUID]: Window };
-  static groups = {} as { [key: tGUID]: Group };
-  static tabs = {} as { [key: tGUID]: Tab };
-
-  static getWorkspace(guid: tGUID): Workspace | null; 
-  static getWorkspace(guid: tGUID[]): Workspace[] | null;
-  static getWorkspace<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Workspace[] = [];
-      guid.forEach(g => {
-        if (!PreviousRegistry.workspaces.hasOwnProperty(g)) return;
-        result.push(PreviousRegistry.workspaces[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!PreviousRegistry.workspaces.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return PreviousRegistry.workspaces[guid as tGUID];
-  }
-
-  static getWindow(guid: tGUID): Window | null; 
-  static getWindow(guid: tGUID[]): Window[] | null;
-  static getWindow<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Window[] = [];
-      guid.forEach(g => {
-        if (!PreviousRegistry.windows.hasOwnProperty(g)) return;
-        result.push(PreviousRegistry.windows[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!PreviousRegistry.windows.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return PreviousRegistry.windows[guid as tGUID];
-  }
-
-  static getGroup(guid: tGUID): Group | null; 
-  static getGroup(guid: tGUID[]): Group[] | null;
-  static getGroup<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Group[] = [];
-      guid.forEach(g => {
-        if (!PreviousRegistry.groups.hasOwnProperty(g)) return;
-        result.push(PreviousRegistry.groups[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!PreviousRegistry.groups.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return PreviousRegistry.groups[guid as tGUID];
-  }
-
-  static getTab(guid: tGUID): Tab | null; 
-  static getTab(guid: tGUID[]): Tab[] | null;
-  static getTab<T extends tGUID | tGUID[]>(guid: T) {
-    if (Array.isArray(guid)) {
-      const result: Tab[] = [];
-      guid.forEach(g => {
-        if (!PreviousRegistry.tabs.hasOwnProperty(g)) return;
-        result.push(PreviousRegistry.tabs[g]);
-      });
-      return result.length ? result : null;
-    }
-
-    if (!PreviousRegistry.tabs.hasOwnProperty(guid)) {
-      return null;
-    }
-
-    return PreviousRegistry.tabs[guid as tGUID];
-  }
+function tabUrl(tab: Browser.tabs.Tab) {
+  return tab.url || tab.pendingUrl || '';
 }
 
-export class PendingRegistry {
-  static workspaces = [] as Workspace[];
-  static windows = [] as Window[];
-  static groups = [] as Group[];
-  static tabs = [] as Tab[];
-
-  constructor() {}
+/** Our own pages and empty tabs aren't part of a workspace. */
+function isSaveable(tab: Browser.tabs.Tab) {
+  const url = tabUrl(tab);
+  return isMeaningful(url) && !url.startsWith(browser.runtime.getURL('/'));
 }
 
-export class WorkspaceRegistry {
-
-  constructor() { }
-
-  async init() {
-    const storage = await browser.storage.local.get('registry_workspaces');
-    PreviousRegistry.workspaces = storage.registry_workspaces || {};
-  
-    // ...
+/** The window's current tabs and groups in their saved form. Null if it can't be saved. */
+async function readWindow(windowId: number): Promise<WorkspaceItem[] | null> {
+  let win: Browser.windows.Window;
+  let groups: Browser.tabGroups.TabGroup[];
+  try {
+    [win, groups] = await Promise.all([
+      browser.windows.get(windowId, { populate: true }),
+      browser.tabGroups.query({ windowId }),
+    ]);
+  } catch {
+    return null; // already closed
   }
+  if (win.incognito || !win.tabs?.length) return null;
 
-  /** Identify the workspace based on the window's ID */
-  static identify(windowId: number): tGUID | null {
-    const windowsMatch = WindowRegistry.query(windowId);
+  const items: WorkspaceItem[] = [];
+  const savedGroups = new Map<number, SavedGroup>();
 
-    if (windowsMatch) {
-      const w = windowsMatch[0];
-      if (!w.workspace_guid) return null;
+  for (const tab of win.tabs.filter(isSaveable)) {
+    const savedTab: SavedTab = {
+      type: 'tab',
+      url: tabUrl(tab),
+      title: tab.title ?? '',
+      favicon_url: tab.favIconUrl,
+      pinned: tab.pinned,
+    };
 
-      return w.workspace_guid;
+    const group = groups.find((g) => g.id === tab.groupId);
+    if (!group) {
+      items.push(savedTab);
+      continue;
     }
 
-    return null;
-  }
-
-  static get(guid: tGUID, type: 'current' | 'removed' | 'previous'): Workspace | null;
-  static get(guid: tGUID[], type: 'current' | 'removed' | 'previous'): Workspace[] | null;
-  static get<T extends tGUID | tGUID[]>(guid: T, type: 'current' | 'removed' | 'previous') {
-    const multiple = Array.isArray(guid);
-    let resultSingle: Workspace | null = null;
-    const results: Workspace[] = [];
-    switch (type) {
-      case 'current':
-        if (multiple) {
-          guid.forEach(g => {
-            if (!CurrentRegistry.workspaces.hasOwnProperty(g)) return;
-            const workspace = CurrentRegistry.workspaces[g];
-            results.push(workspace);
-          });
-          return results;
-        }
-        resultSingle = CurrentRegistry.workspaces.hasOwnProperty(guid) ? CurrentRegistry.workspaces[guid as tGUID] : null;
-        return resultSingle;
-      case 'removed':
-        if (multiple) {
-          guid.forEach(g => {
-            if (!RemovedRegistry.workspaces.hasOwnProperty(g)) return;
-            const workspace = RemovedRegistry.workspaces[g];
-            results.push(workspace);
-          });
-          return results;
-        }
-        resultSingle = RemovedRegistry.workspaces.hasOwnProperty(guid) ? RemovedRegistry.workspaces[guid as tGUID] : null;
-        return resultSingle;
-      case 'previous':
-        if (multiple) {
-          guid.forEach(g => {
-            if (!PreviousRegistry.workspaces.hasOwnProperty(g)) return;
-            const workspace = PreviousRegistry.workspaces[g]
-            results.push(workspace);
-          });
-          return results;
-        }
-        resultSingle = PreviousRegistry.workspaces.hasOwnProperty(guid) ? PreviousRegistry.workspaces[guid as tGUID] : null;
-        return resultSingle;
-      default: break;
-    }
-
-    return null;
-  }
-
-  static clear() {
-    CurrentRegistry.workspaces = {};
-    RemovedRegistry.workspaces = {};
-    PreviousRegistry.workspaces = {};
-    PendingRegistry.workspaces = [];
-  }
-}
-
-export class WindowRegistry {
-  static current = {} as { [key: tGUID]: Window };
-  static removed = {} as { [key: tGUID]: Window };
-  static previous = {} as { [key: tGUID]: Window } | null;
-  static pending = [] as Window[];
-
-  constructor() { }
-
-  static query(id: number): Window[] | null {
-    const result: Window[] = [];
-    Object.entries(WindowRegistry.current).forEach(entry => {
-      const [_guid, w] = entry;
-      if (w.id === id) {
-        result.push(w);
-      }
-    });
-
-    return result.length ? result : null;
-  }
-
-  static clear() {
-    WindowRegistry.current = {};
-    WindowRegistry.previous = {};
-    WindowRegistry.removed = {};
-    WindowRegistry.pending = [];
-  }
-}
-
-export class TabRegistry {
-
-  constructor() {}
-
-  static async init() {
-    const storage = await browser.storage.local.get('registry_tabs');
-    PreviousRegistry.tabs = storage.registry_tabs || {};
-
-    PendingRegistry.tabs.forEach(tab => {
-      const updateData: Tab = {
-        id: tab.id,
-        index: tab.index,
-        fingerprint: tab.fingerprint,
-        attributes: tab.attributes,
-        window_id: tab.window_id,
-        window_guid: tab.window_guid,
-        group_guid: tab.group_guid,
+    let savedGroup = savedGroups.get(group.id);
+    if (!savedGroup) {
+      savedGroup = {
+        type: 'group',
+        title: group.title ?? '',
+        color: group.color as SavedGroup['color'],
+        collapsed: group.collapsed,
+        tabs: [],
       };
-      TabRegistry.updateFingerprint(updateData);
-    });
-
-    const allTabs = await browser.tabs.query({});
-    allTabs.forEach(tab => TabRegistry.onTabUpdated(tab.id!, tab));
-  }
-
-  static get(guid: tGUID, type: 'current' | 'removed' | 'previous'): Tab | null;
-  static get(guid: tGUID[], type: 'current' | 'removed' | 'previous'): Tab[] | null;
-  static get<T extends tGUID | tGUID[]>(guid: T, type: 'current' | 'removed' | 'previous') {
-    const multiple = Array.isArray(guid);
-    let resultSingle: Tab | null = null;
-    const results: Tab[] = [];
-    switch (type) {
-      case 'current':
-        if (multiple) {
-          guid.forEach(g => {
-            if (!CurrentRegistry.tabs.hasOwnProperty(g)) return;
-            const tab = CurrentRegistry.tabs[g];
-            results.push(tab);
-          });
-          return results;
-        }
-        resultSingle = CurrentRegistry.tabs.hasOwnProperty(guid) ? CurrentRegistry.tabs[guid as tGUID] : null;
-        return resultSingle;
-      case 'removed':
-        if (multiple) {
-          guid.forEach(g => {
-            if (!RemovedRegistry.tabs.hasOwnProperty(g)) return;
-            const tab = RemovedRegistry.tabs[g];
-            results.push(tab);
-          });
-          return results;
-        }
-        resultSingle = RemovedRegistry.tabs.hasOwnProperty(guid) ? RemovedRegistry.tabs[guid as tGUID] : null;
-        return resultSingle;
-      case 'previous':
-        if (multiple) {
-          guid.forEach(g => {
-            if (!PreviousRegistry.tabs.hasOwnProperty(g)) return;
-            const tab = PreviousRegistry.tabs[g]
-            results.push(tab);
-          });
-          return results;
-        }
-        resultSingle = PreviousRegistry.tabs.hasOwnProperty(guid) ? PreviousRegistry.tabs[guid as tGUID] : null;
-        return resultSingle;
-      default: break;
+      savedGroups.set(group.id, savedGroup);
+      items.push(savedGroup);
     }
-
-    return null;
+    savedGroup.tabs.push(savedTab);
   }
 
-  /** Queries the main (current) registry */
-  static query(queryParams: TabRegistryQueryParams = {}): tGUID[] | null {
-    const result: tGUID[] = [];
-    const { id, fingerprint, index } = queryParams;
+  return items;
+}
 
-    Object.entries(CurrentRegistry.tabs).forEach(entry => {
-      const [guid, tab] = entry;
+/** Brings the linked workspace up to date with its window. */
+async function sync(windowId: number) {
+  const items = await readWindow(windowId);
+  // Checked after reading: the window may have started closing meanwhile
+  const workspace = workspaces[session.links[windowId]];
+  if (!items || !workspace || closingWindows.has(windowId)) return;
+  if (JSON.stringify(items) === JSON.stringify(workspace.items)) return;
 
-      // Ignore other queryParams if id is specified
-      if (id) {
-        if (tab.id === id) {
-          result.push(guid);
-          return;
-        }
-      }
-      const { index, fingerprint } = queryParams;
-      if (index && index !== tab.index) return;
-      if (fingerprint && fingerprint !== tab.fingerprint) return;
-      result.push(guid);
-    });
+  workspace.items = items;
+  workspace.updated_at = Date.now();
+  await writeWorkspaces();
+  registry.onChange([]);
+}
 
-    return result.length ? result : null;
+function link(windowId: number, guid: string) {
+  session.links[windowId] = guid;
+  delete session.candidates[windowId];
+}
+
+function scheduleRelink() {
+  clearTimeout(relinkTimer);
+  relinkTimer = setTimeout(relink, RELINK_DELAY);
+}
+
+/** Matches open windows to the saved workspaces that aren't open. */
+async function relink() {
+  relinkTimer = undefined;
+  const isStartup = !session.relinked;
+  const requested = new Set(windowsToRelink);
+  windowsToRelink.clear();
+
+  const allWindows = await browser.windows.getAll({ populate: true, windowTypes: ['normal'] });
+  const openWindows = allWindows
+    .filter((w) => !w.incognito && !session.links[w.id!])
+    .map((w) => ({ id: w.id!, urls: (w.tabs ?? []).filter(isSaveable).map(tabUrl) }))
+    // Later on, a lone tab is more likely a new window than a reopened workspace
+    .filter((w) => isStartup || (requested.has(w.id) && w.urls.length > 1));
+
+  const linked = new Set(Object.values(session.links));
+  const available = Object.values(workspaces).filter((ws) => !linked.has(ws.guid));
+  const result = matchWindows(openWindows, available);
+
+  for (const [windowId, guid] of Object.entries(result.links)) {
+    link(Number(windowId), guid);
   }
-  static queryRemoved(queryParams: TabRegistryQueryParams = {}): tGUID[] | null {
-    const result: tGUID[] = [];
-    const { id, fingerprint, index } = queryParams;
+  Object.assign(session.candidates, result.candidates);
+  session.relinked = true;
+  await writeSession();
 
-    Object.entries(RemovedRegistry.tabs).forEach(entry => {
-      const [guid, tab] = entry;
-
-      // Ignore queryParams if id is specified
-      if (id) {
-        if (tab.id === id) {
-          result.push(guid);
-          return;
-        }
-      }
-      const { index, fingerprint } = queryParams;
-      if (index && index !== tab.index) return;
-      if (fingerprint && fingerprint !== tab.fingerprint) return;
-      result.push(guid);
-    });
-
-    return result.length ? result : null;
-  }
-  static queryPrevious(queryParams: TabRegistryQueryParams = {}): tGUID[] | null {
-    const result: tGUID[] = [];
-    const { id, fingerprint, index } = queryParams;
-
-    Object.entries(PreviousRegistry.tabs).forEach(entry => {
-      const [guid, tab] = entry;
-
-      // Ignore queryParams if id is specified
-      if (id) {
-        if (tab.id === id) {
-          result.push(guid);
-          return;
-        }
-      }
-      const { index, fingerprint } = queryParams;
-      if (index && index !== tab.index) return;
-      if (fingerprint && fingerprint !== tab.fingerprint) return;
-      result.push(guid);
-    });
-
-    return result.length ? result : null;
-  }
-  static queryPending(queryParams: TabRegistryQueryParams): Tab[] | null {
-    const result: Tab[] = [];
-    const { id, fingerprint, index } = queryParams;
-
-    if (!PendingRegistry.tabs.length) return null;
-
-   PendingRegistry.tabs.forEach(tab => {
-
-      // Ignore queryParams if id is specified
-      if (id) {
-        if (tab.id === id) {
-          result.push(tab);
-          return;
-        }
-      }
-      const { index, fingerprint } = queryParams;
-      if (index && index !== tab.index) return;
-      if (fingerprint && fingerprint !== tab.fingerprint) return;
-      result.push(tab);
-    });
-
-    return result.length ? result : null;
-  }
-
-  static clear() {
-    CurrentRegistry.tabs = {};
-    RemovedRegistry.tabs = {};
-    PreviousRegistry.tabs = {};
-    PendingRegistry.tabs = [];
-  }
-
-  static async syncIndex(guid: tGUID) {
-    const regTab = CurrentRegistry.tabs[guid];
-    if (!regTab) return;
-    
-    const tab = await browser.tabs.get(regTab.id);
-    regTab.index = tab.index;
-    await TabRegistry.writeToStorage();
-  }
-
-  static async writeToStorage() {
-      await browser.storage.local.set({ registry_tabs: CurrentRegistry.tabs });
-  }
-
-  static async syncAllIndices(options = { fromIndex: 0 }) {
-    for (const guid in CurrentRegistry.tabs) {
-      if (options.fromIndex > CurrentRegistry.tabs[guid].index) continue;
-      await TabRegistry.syncIndex(guid);
-    }
-  }
-
-  static async updateFingerprint(updateData: Tab) {
-    const { id, index, fingerprint, attributes } = updateData;
-
-    if (!id || !(index > -1) || !fingerprint) return null;
-
-    const guid = TabRegistry.query({ id })?.[0];
-
-    // Found match
-    if (guid) {
-      const tab = TabRegistry.get(guid[0], 'current')!;
-      tab.fingerprint = fingerprint;
-
-      // TODO: this might not be the -best- place to update the attrs, but it is handy
-      if (attributes) {
-        Object.assign(CurrentRegistry.tabs[guid].attributes, attributes);
-      }
-      await TabRegistry.writeToStorage();
-      return;
-    }
-
-    // Registry did not initialize yet
-    if (!Object.keys(PreviousRegistry.tabs).length) {
-      const pending = { id, index, fingerprint, attributes };
-      PendingRegistry.tabs.push(pending);
-      return;
-    }
-
-    // const addData: Tab = { id, index, fingerprint, attributes };
-    // if (updateData.window_id) {
-    //   addData.window_id = updateData.window_id;
-    // }
-  }
-
-  static async add(addData: Tab) {
-    const { id, index, fingerprint, attributes } = addData;
-
-    if (!id || !(index > -1) || !fingerprint) return null;
-
-    // Restore the tab if it was previously closed
-    const prevGuid = TabRegistry.queryPrevious({ index, fingerprint });
-    const removedGuid = TabRegistry.queryRemoved({ index, fingerprint });
-
-    [prevGuid, removedGuid].forEach(g => {
-      const guid = g![0];
-      if (!guid) return;
-      let targetRegistry: 'previous' | 'removed' = guid === prevGuid?.[0] ? 'previous' : 'removed';
-      const tab = TabRegistry.get(guid, targetRegistry);
-      const tabAttributes = tab?.attributes || {};
-      CurrentRegistry.tabs[guid] = { id, index, fingerprint, attributes: tabAttributes };
-      if (targetRegistry === 'previous') {
-        delete PreviousRegistry.tabs[guid];
-      } else {
-        delete RemovedRegistry.tabs[guid];
-      }
-
-      TabRegistry.writeToStorage();
-      return;
-    });
-
-
-    const newGuid = GUID();
-    const newTab: Tab = { id, index, fingerprint, attributes };
-    if (addData.window_id) {
-      newTab.window_id = addData.window_id;
-    }
-    TabRegistry.current[newGuid] = newTab;
-
-    await TabRegistry.writeToStorage();
-    await TabRegistry.syncAllIndices({ fromIndex: index });
-    return;
-  }
-
-  static async remove(id: number | number[]): Promise<number | void> {
-    if (isIterable(id)) {
-      for (const i of id as number[]) {
-        await TabRegistry.remove(i);
-      }
-      return;
-    }
-
-    const guid = registry.query({ id });
-    if (!guid) return;
-
-    RemovedRegistry.tabs[guid] = CurrentRegistry.tabs[guid];
-    delete CurrentRegistry.tabs[guid];
-    await TabRegistry.writeToStorage();
-
-    const removedIndex = RemovedRegistry.tabs[guid].index;
-    return removedIndex;
-  }
-  
-  static async onTabUpdated(id: number, tab: Browser.tabs.Tab) {
-    if (tab.url && tab.url.startsWith('chrome-extension://')) {
-      if (tab.url.includes(browser.runtime.id)) {
-        const fingerprint = stringToHash(`${tab.url},${tab.index}`);
-
-        const attributeData: TabAttributes = {
-          title: tab.title,
-          url: tab.url,
-          favicon_url: tab.favIconUrl,
-          pinned: tab.pinned,
-        };
-        const updateData: Tab = {
-          id,
-          index: tab.index,
-          fingerprint,
-          window_id: tab.windowId,
-          attributes: attributeData,
-        };
-
-        TabRegistry.updateFingerprint(updateData);
-      }
-      return;
-    }
-
-    // Attempt to generate fingerprint
-    browser.scripting.executeScript({
-      target: { tabId: id },
-      func: () => {
-        return JSON.stringify([location.href, document.referrer, history.length]);
-      },
-    },
-      (resultData) => {
-        let fingerprint: Fingerprint;
-
-        if (resultData !== undefined) {
-          fingerprint = stringToHash(resultData[0].result as string);
-        } else {
-          fingerprint = stringToHash(tab.url as string);
-        }
-
-        const attributeData: TabAttributes = {
-          title: tab.title,
-          url: tab.url,
-          favicon_url: tab.favIconUrl,
-          pinned: tab.pinned,
-        };
-        const updateData: Tab = {
-          id,
-          index: tab.index,
-          fingerprint,
-          window_id: tab.windowId,
-          attributes: attributeData,
-        };
-
-        TabRegistry.updateFingerprint(updateData);
-      }
-    );
-  }
-
+  const changed = [...Object.keys(result.links), ...Object.keys(result.candidates)].map(Number);
+  if (changed.length) registry.onChange(changed);
+  Object.keys(result.links).forEach((id) => registry.scheduleSync(Number(id)));
 }
 
 const registry: RegistryModule = {
-  cache: {
-    current: {
-      workspaces: {},
-      windows: {},
-      groups: {},
-      tabs: {},
-    },
-    removed: {
-      workspaces: {},
-      windows: {},
-      groups: {},
-      tabs: {},
-    },
-    previous: {
-      workspaces: null,
-      windows: null,
-      groups: null,
-      tabs: null,
-    },
-    pending: {
-      workspaces: [],
-      windows: [],
-      groups: [],
-      tabs: [],
-    },
-    clear() {
-      const registryTypes = Object.keys(registry.cache);
-      registryTypes.forEach(r => {
-        const type = r as keyof Omit<RegistryModule['cache'], 'clear'>;
-        const block: RegistryBlock | PreviousRegistryBlock | PendingRegistryBlock  = registry.cache[type];
-        const targets = Object.keys(block);
-        targets.forEach(t => {
-          const target = t as keyof RegistryBlock;
-          const val = type === 'pending' ? [] : {};
-          registry.cache[type][target] = val;
-        });
-      });
-      // registry.cache.current.windows = {};
-      // registry.cache.removed.windows = {};
-      // registry.cache.pending.windows = [];
-      // registry.cache.current.tabs = {};
-      // registry.cache.removed.tabs = {};
-      // registry.cache.pending.tabs = [];
-    }
+  onChange: () => void 0,
+  ready() {
+    loading ??= load();
+    return loading;
   },
-  query(query, registryType = 'current') {
-    let { target, includeAll, mapTo, ...queryParams } = query;
-    const type = registryType as keyof Omit<RegistryModule['cache'], 'clear' | 'pending'>;
-    target = target ?? 'tabs';
-    includeAll = includeAll ?? false;
-    const registry = this.cache[type][target];
-    if (!registry) return false;
-
-    const targets = Object.keys(registry);
-    const result = targets.filter(guid => {
-      for (const param in queryParams) {
-        if (registry[guid][param] !== queryParams[param]) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    if (mapTo) {
-      const mappedResult = result.map(guid => registry[guid][mapTo]);
-      return mappedResult;
-    }
-
-    if (result.length > 1 && includeAll) {
-      return result;
-    }
-
-    return result.length ? result[0] : null;
+  list() {
+    return Object.values(workspaces).sort((a, b) => a.created_at - b.created_at);
   },
-  tabs: {
-    async init() {
-      const storage = await browser.storage.local.get('registry_tabs');
-      registry.cache.previous.tabs = storage.registry_tabs || {};
-
-      registry.cache.pending.tabs.forEach(tab => {
-        const updateData: Tab = {
-          id: tab.id,
-          index: tab.index,
-          fingerprint: tab.fingerprint,
-          attributes: tab.attributes,
-          window_id: tab.window_id,
-          window_guid: tab.window_guid,
-          group_guid: tab.group_guid,
-        };
-        registry.tabs.updateFingerprint(updateData);
-      });
-
-      const allTabs = await browser.tabs.query({});
-      allTabs.forEach(tab => registry.listeners.tabUpdated(tab.id, tab));
-    },
-    async syncIndex(guid) {
-      const id = registry.cache.current.tabs[guid].id;
-      const tab = await browser.tabs.get(id);
-      registry.cache.current.tabs[guid].index = tab.index;
-      await registry.tabs.writeToStorage();
-    },
-    // TODO: This function might be too general / redundant
-    async updateProps(guid, newProps = {}) {
-      // TODO: replace w/ lodash
-      if (isEmpty(newProps)) return;
-
-      for (const key in newProps) {
-        const updatedValue = newProps[key];
-        if (!updatedValue) continue;
-
-        registry.cache.current.tabs[guid][key] = updatedValue;
-      }
-
-      await registry.tabs.writeToStorage();
-    },
-    async syncAllIndices(options = { fromIndex: 0 }) {
-      const targetRegistry = this.cache?.current.tabs;
-      for (const guid in targetRegistry) {
-        if (options.fromIndex > targetRegistry[guid].index) continue;
-        await registry.tabs.syncIndex(guid);
-      }
-    },
-    async updateFingerprint(updateData) {
-      const { id, index, fingerprint, attributes } = updateData;
-
-      if (!id || !(index > -1) || !fingerprint) return null;
-
-      const guid = registry.query({ id });
-
-      // Found match
-      if (guid) {
-        registry.cache.current.tabs[guid].fingerprint = fingerprint;
-
-        // TODO: this might not be the -best- place to update the attrs, but it is handy
-        if (attributes) {
-          Object.assign(registry.cache.current.tabs[guid].attributes, attributes);
-        }
-        await registry.tabs.writeToStorage();
-        return;
-      }
-
-      // Registry did not initialize yet
-      if (registry.cache.previous.tabs === null) {
-        const pending = { id, index, fingerprint, attributes };
-        registry.cache.pending.tabs.push(pending);
-        return;
-      }
-
-      const addData: Tab = { id, index, fingerprint, attributes };
-      if (updateData.window_id) {
-        addData.window_id = updateData.window_id;
-      }
-
-    },
-    async add(addData) {
-      const { id, index, fingerprint, attributes } = addData;
-
-      if (!id || !(index > -1) || !fingerprint) return null;
-
-      const registries = {
-        previous: registry.cache.previous.tabs,
-        removed: registry.cache.removed.tabs,
-      };
-
-      // Restore the tab if it was previously closed
-      for (const r in registries) {
-        if (registries[r] === null) continue;
-
-        const guid = registry.query({ index, fingerprint }, r);
-
-        if (guid) {
-          const tabAttributes = registries[r][guid].attributes || {};
-          registry.cache.current.tabs[guid] = { id, index, fingerprint, attributes: tabAttributes };
-          delete registry.cache[r].tabs[guid];
-          registry.tabs.writeToStorage();
-          return;
-        }
-      }
-
-      const newGuid = GUID();
-      const targetRegistry = registry.cache.current.tabs;
-      const newTab: Tab = { id, index, fingerprint, attributes };
-      if (addData.window_id) {
-        newTab.window_id = addData.window_id;
-      }
-      targetRegistry[newGuid] = newTab;
-      await registry.tabs.writeToStorage();
-      await registry.tabs.syncAllIndices({ fromIndex: index });
-      return;
-    },
-    async remove(id) {
-      if (isIterable(id)) {
-        for (const i of id as number[]) {
-          await registry.tabs.remove(i);
-        }
-        return;
-      }
-
-      const guid = registry.query({ id });
-      if (!guid) return;
-
-      registry.cache.removed.tabs[guid] = registry.cache.current.tabs[guid];
-      delete registry.cache.current.tabs[guid];
-      await registry.tabs.writeToStorage();
-
-      const removedIndex = registry.cache.removed.tabs[guid].index;
-      return removedIndex;
-    },
-    async writeToStorage() {
-      await browser.storage.local.set({ registry_tabs: registry.cache.current.tabs });
-    }
+  getByWindow(windowId) {
+    return workspaces[session.links[windowId]] ?? null;
   },
-    windows: {},
-  listeners: {
-    tabUpdated: async (id, tab: Browser.tabs.Tab) => {
-      if (tab.url && tab.url.startsWith('chrome-extension://')) {
-        if (tab.url.includes(browser.runtime.id)) {
-          const fingerprint = stringToHash(`${tab.url},${tab.index}`);
+  getCandidates(windowId) {
+    const linked = new Set(Object.values(session.links));
+    return (session.candidates[windowId] ?? [])
+      .filter(({ guid }) => workspaces[guid] && !linked.has(guid))
+      .map(({ guid, missing }) => ({ guid, missing, title: workspaces[guid].title }));
+  },
+  async saveNew(windowId, title) {
+    if (session.links[windowId]) return;
+    const items = await readWindow(windowId);
+    // Checked again after reading, in case of a double click
+    if (!items || session.links[windowId]) return;
 
-          const attributeData = {
-            title: tab.title,
-            url: tab.url,
-            favicon_url: tab.favIconUrl,
-            pinned: tab.pinned,
-          };
-          const updateData = {
-            id,
-            index: tab.index,
-            fingerprint,
-            window_id: tab.windowId,
-            attributes: attributeData,
-          };
+    const now = Date.now();
+    const guid = GUID();
+    workspaces[guid] = {
+      guid,
+      title: title?.trim() || `Workspace ${Object.keys(workspaces).length + 1}`,
+      created_at: now,
+      updated_at: now,
+      items,
+    };
+    link(windowId, guid);
+    await Promise.all([writeWorkspaces(), writeSession()]);
+    registry.onChange([windowId]);
+  },
+  async rename(guid, title) {
+    const workspace = workspaces[guid];
+    if (!workspace || !title.trim()) return;
 
-          registry.tabs.updateFingerprint(updateData);
-        }
-        return;
-      }
+    workspace.title = title.trim();
+    workspace.updated_at = Date.now();
+    await writeWorkspaces();
+    registry.onChange(
+      Object.keys(session.links).map(Number).filter((id) => session.links[id] === guid)
+    );
+  },
+  async resolveCandidates(windowId, guid) {
+    const isValid = registry.getCandidates(windowId).some((c) => c.guid === guid);
+    delete session.candidates[windowId];
+    if (guid && isValid) link(windowId, guid);
+    await writeSession();
+    registry.onChange([windowId]);
+    if (guid && isValid) await sync(windowId);
+  },
+  scheduleSync(windowId) {
+    if (closingWindows.has(windowId)) return;
 
-      // Attempt to generate fingerprint
-      browser.scripting.executeScript({
-        target: { tabId: id },
-        func: () => {
-          return JSON.stringify([location.href, document.referrer, history.length]);
-        }
-      },
-        (resultData) => {
-          let fingerprint: Fingerprint;
-          // console.warn(`Couldn't inject to get full fingerprint for [${tab.title}]. Using URL instead`)
-
-          // script injection might fail the first time
-          if (resultData !== undefined) {
-            // replace by lodash isArray
-            // const data: browser.scripting.InjectionResult[] = 'frameId' in resultData ? resultData : resultData[0];
-            fingerprint = stringToHash(resultData[0].result as string);
-
-          } else {
-            fingerprint = stringToHash(tab.url as string);
-          }
-
-          const attributeData: TabAttributes = {
-            title: tab.title,
-            url: tab.url,
-            favicon_url: tab.favIconUrl,
-          };
-          const updateData: Tab = {
-            id,
-            index: tab.index,
-            fingerprint,
-            window_id: tab.windowId,
-            attributes: attributeData,
-          };
-
-          registry.tabs.updateFingerprint(updateData);
-        }
-      );
-    },
-  }
-}
+    clearTimeout(syncTimers.get(windowId));
+    syncTimers.set(windowId, setTimeout(async () => {
+      syncTimers.delete(windowId);
+      await registry.ready();
+      await sync(windowId);
+    }, SYNC_DELAY));
+  },
+  tabOpened(windowId) {
+    // A session is still being restored
+    if (relinkTimer) scheduleRelink();
+    registry.scheduleSync(windowId);
+  },
+  async windowOpened(windowId) {
+    await registry.ready();
+    windowsToRelink.add(windowId);
+    scheduleRelink();
+  },
+  windowClosing(windowId) {
+    // Its tabs are removed one by one, which must not empty the workspace
+    closingWindows.add(windowId);
+    clearTimeout(syncTimers.get(windowId));
+    syncTimers.delete(windowId);
+  },
+  async windowClosed(windowId) {
+    registry.windowClosing(windowId);
+    await registry.ready();
+    delete session.links[windowId];
+    delete session.candidates[windowId];
+    await writeSession();
+    closingWindows.delete(windowId);
+    registry.onChange([]);
+  },
+};
 
 export default registry;

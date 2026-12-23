@@ -1,11 +1,18 @@
 <script lang="ts">
   import { currentWorkspace } from '$states';
   import { EditableTitle } from '$features/ui';
+  import { renameWorkspace, saveNewWorkspace } from '$libF/middleware.svelte';
 
   let title = $derived(currentWorkspace.value.title);
+  let guid = $derived(currentWorkspace.value.guid);
 
   function handleRename(newVal: string) {
-    console.log('update workspace name:', newVal);
+    if (guid) {
+      renameWorkspace(guid, newVal);
+    } else if (newVal) {
+      // Naming an unsaved workspace saves it
+      saveNewWorkspace(newVal);
+    }
   }
 
 </script>
@@ -17,6 +24,9 @@
       classList={['workspace-title']}
       renameAction={handleRename}
     />
+    {#if !guid}
+      <button class="save-btn btn" onclick={() => saveNewWorkspace()}>Save workspace</button>
+    {/if}
   </div>
 </div>
 
@@ -37,6 +47,9 @@
     margin-block: 0;
     padding: 1.5rem;
     line-height: 2.5rem;
+  }
+  .save-btn {
+    padding: .5em 1em;
   }
 
 </style>

@@ -1,6 +1,5 @@
 import { browser } from 'wxt/browser';
 import type { ExtensionActionMessage } from '$types';
-import type { Tab, Workspace } from '$types/models';
 import type { RenderData, TabRenderData, WindowRenderData } from '$types/render';
 import {
   currentWindowId,
@@ -17,7 +16,8 @@ function handleRenderUpdate(windowId: number, updatedRenderData: RenderData): vo
   if (windowId !== currentWindowId.value) return;
 
   renderData.current_workspace = updatedRenderData.current_workspace;
-	renderData.workspace_list = updatedRenderData.workspace_list
+  renderData.workspace_list = updatedRenderData.workspace_list;
+  renderData.candidates = updatedRenderData.candidates;
 }
 
 function handleWindowsRenderUpdate(data: WindowRenderData[]) {
@@ -36,6 +36,9 @@ function handleRenderMessage(
 		case 'update:windows':
 			handleWindowsRenderUpdate(message.payload.data);
 			break;
+    case 'update:workspace_list':
+      renderData.workspace_list = message.payload.data;
+      break;
     case 'set:waiting_mode':
       waitingMode.value = message.payload.state;
       break;
@@ -245,24 +248,31 @@ export function collapseGroup(groupId: number, toggle: boolean) {
 
 
 /* WORKSPACES */
-export function saveWorkspace(workspace: Workspace) {
-	browser.runtime.sendMessage({
-		action: 'hub.workspace.save',
-		payload: {
-			updatedWorkspace: workspace
-		},
-	});
+export async function saveNewWorkspace(title?: string) {
+  await browser.runtime.sendMessage({
+    action: 'hub.workspace.save_new',
+    payload: {
+      window_id: currentWindowId.value,
+      title,
+    },
+  });
 }
 
-export function saveNewWorkspace() {
-	browser.runtime.sendMessage({
-		action: 'hub.workspace.saveNew'
-	});
+/** Answers which saved workspace this window is, `null` for none of them. */
+export async function resolveCandidates(id: string | null) {
+  await browser.runtime.sendMessage({
+    action: 'hub.workspace.resolve_candidates',
+    payload: {
+      window_id: currentWindowId.value,
+      workspace_id: id,
+    },
+  });
 }
 
 export function newBlankWorkspace() {
 	browser.runtime.sendMessage({
-		action: 'hub.workspace.new_blank'
+		action: 'hub.workspace.new_blank',
+		payload: {},
 	});
 }
 
@@ -270,16 +280,16 @@ export function openWorkspace(id: string) {
 	browser.runtime.sendMessage({
 		action: 'hub.workspace.open',
 		payload: {
-			workspaceId: id,
+			workspace_id: id,
 		},
 	});
 }
 
 export function openWorkspaceNewWindow(id: string) {
 	browser.runtime.sendMessage({
-		action: 'hub.workspace.openNewWindow',
+		action: 'hub.workspace.open_new_window',
 		payload: {
-			workspaceId: id,
+			workspace_id: id,
 		},
 	});
 }
@@ -288,7 +298,7 @@ export function deleteWorkspace(id: string) {
 	browser.runtime.sendMessage({
 		action: 'hub.workspace.delete',
 		payload: {
-			workspaceId: id
+			workspace_id: id
 		},
 	});
 }
@@ -297,7 +307,7 @@ export function deactivateWorkspace(id: string) {
 	browser.runtime.sendMessage({
 		action: 'hub.workspace.deactivate',
 		payload: {
-			workspaceId: id
+			workspace_id: id
 		},
 	});
 }
@@ -306,17 +316,17 @@ export function renameWorkspace(id: string, newTitle: string) {
 	browser.runtime.sendMessage({
 		action: 'hub.workspace.rename',
 		payload: {
-			workspaceId: id,
-			updatedTitle: newTitle
+			workspace_id: id,
+			title: newTitle
 		},
 	});
 }
 
 export function switchToWorkspace(id: string): void {
 	browser.runtime.sendMessage({
-		action: 'hub.workspace.switchTo',
+		action: 'hub.workspace.switch_to',
 		payload: {
-			workspaceId: id
+			workspace_id: id
 		}
 	});
 }

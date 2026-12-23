@@ -1,4 +1,4 @@
-import registryModule from './modules/registry';;
+import registry from './modules/registry';
 import renderModule from './modules/render';
 import tabsModule from './modules/tabs';
 import tabstracted from './tabstracted';
@@ -15,7 +15,7 @@ async function onActionClicked() {
 async function onTabUpdated(tabId: number, changeInfo: Browser.tabs.TabChangeInfo, tab: Browser.tabs.Tab) {
   if (changeInfo.status === 'loading') return;
 
-  // registry.listeners.tabUpdated(tabId, tab);
+  registry.scheduleSync(tab.windowId);
   renderModule.updateRenderData(tab.windowId);
   // TODO: the skeleton loading could be called from here
 
@@ -29,39 +29,47 @@ function onTabActivated(_activeInfo: { tabId: number; windowId: number }) {
   renderModule.updateWindowsRenderData();
 }
 
+function onTabCreated(tab: Browser.tabs.Tab) {
+  registry.tabOpened(tab.windowId);
+}
+
 function onTabMoved(tabId: number, moveInfo: Browser.tabs.TabMoveInfo) {
-  // registry.tabs.syncAllIndices();
+  registry.scheduleSync(moveInfo.windowId);
   renderModule.updateRenderData(moveInfo.windowId);
 }
 
 function onTabDetached(tabId: number, detachInfo: Browser.tabs.TabDetachInfo) {
-  // registry.tabs.syncAllIndices();
+  registry.scheduleSync(detachInfo.oldWindowId);
   renderModule.updateRenderData(detachInfo.oldWindowId);
 }
 
 function onTabAttached(tabId: number, attachInfo: Browser.tabs.TabAttachInfo) {
-  // registry.tabs.syncAllIndices();
+  registry.scheduleSync(attachInfo.newWindowId);
   renderModule.updateRenderData(attachInfo.newWindowId);
 }
 
 function onTabRemoved(tabId: number, removeInfo: Browser.tabs.TabRemoveInfo) {
-  // registry.tabs.remove(tabId);
+  if (removeInfo.isWindowClosing) {
+    registry.windowClosing(removeInfo.windowId);
+    return;
+  }
+  registry.scheduleSync(removeInfo.windowId);
   renderModule.updateRenderData(removeInfo.windowId);
 }
 
 function onGroupUpdated(group: Browser.tabGroups.TabGroup) {
-  //registry.groups.update(group);
+  registry.scheduleSync(group.windowId);
   renderModule.updateRenderData(group.windowId);
 }
 
-function onWindowCreated(_window: Browser.windows.Window) {
-  // update registry too
+function onWindowCreated(window: Browser.windows.Window) {
+  registry.windowOpened(window.id!);
   renderModule.updateWindowsRenderData();
   return;
 }
 
-function onWindowRemoved(_windowId: number) {
-  // update registry too
+function onWindowRemoved(windowId: number) {
+  registry.windowClosed(windowId);
   renderModule.updateWindowsRenderData();
   return;
 }
@@ -83,11 +91,9 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
   switch (action) {
     case 'hub.tab.close':
       browser.tabs.remove(payload.tab_id);
-      registryModule.tabs.remove(payload.tab_id);
       break;
     case 'hub.tab.close_batch':
       await browser.tabs.remove(payload.tab_ids);
-      await registryModule.tabs.remove(payload.tab_ids);
       response = true;
       break;
     case 'hub.tab.switch_to':
@@ -161,9 +167,15 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
     case 'hub.render.request_update':
         renderModule.updateRenderData(payload.window_id);
       break;
-    case 'hub.workspace.save':
-      break;
     case 'hub.workspace.save_new':
+      await registry.ready();
+      await registry.saveNew(payload.window_id, payload.title);
+      response = true;
+      break;
+    case 'hub.workspace.resolve_candidates':
+      await registry.ready();
+      await registry.resolveCandidates(payload.window_id, payload.workspace_id);
+      response = true;
       break;
     case 'hub.workspace.new_blank':
       break;
@@ -178,6 +190,9 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
     case 'hub.workspace.switch_to':
       break;
     case 'hub.workspace.rename':
+      await registry.ready();
+      await registry.rename(payload.workspace_id, payload.title);
+      response = true;
       break;
     case 'settings.get':
       break;
@@ -192,6 +207,15 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
 
 
 export function addListeners() {
+  registry.onChange = (windowIds) => {
+    renderModule.updateWorkspaceList();
+    windowIds.forEach((id) => renderModule.updateRenderData(id));
+  };
+
+  // Wakes the background up on startup, so windows get matched to their workspaces
+  browser.runtime.onStartup.addListener(() => registry.ready());
+
+  browser.tabs.onCreated.addListener(onTabCreated);
   browser.tabs.onUpdated.addListener(onTabUpdated);
   browser.tabs.onActivated.addListener(onTabActivated);
   browser.tabs.onMoved.addListener(onTabMoved);
