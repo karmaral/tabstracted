@@ -30,16 +30,12 @@ A summary of the window's tabs. Where it goes in the UI is still to be decided.
 
 Closing or suspending what it finds would be the natural next step.
 
-## Dragging and selecting
+## Dragging the selection
 
-The biggest gap in the tab list. From easiest to hardest:
+Selecting by dragging is done, see
+[`DragSelect.svelte`](../src/entrypoints/tabstracted/features/content-view/tabs/DragSelect.svelte).
+What's left is moving the selection:
 
-- **Drag over checkboxes to select**, like in Blender. Press on a checkbox and
-  keep going over the ones below. The first one decides whether it selects or
-  deselects, and the rest get the same. The press must not reach dnd-kit.
-- **Selection box**, like in a file manager. Starts on empty space, never on a
-  tab, so it doesn't compete with dragging. Ctrl or Shift adds to the selection.
-- Both need to scroll the list when the pointer is near its edges.
 - **Drag the whole selection.** Grabbing a selected tab takes them all. The
   overlay is one card ("3 tabs") and the others fade out in the list.
 - **Drop on a sidebar workspace.** `DragDropProvider` has to wrap the sidebar
@@ -47,8 +43,8 @@ The biggest gap in the tab list. From easiest to hardest:
   not sortables. If the workspace is open, the tabs move to its window. If it's
   closed, they're added to its saved items and closed here.
 - **Drop on an empty slot** at the end of the sidebar list, shown while dragging,
-  to make a new workspace out of them. To decide: does it open in a new window,
-  or is it just saved and the tabs closed?
+  to make a new workspace out of them. It opens in its own window, with the name
+  ready to be edited like the + button does.
 
 ## YouTube progress
 

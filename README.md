@@ -23,7 +23,7 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | --- | :---: | :---: |
 | Selection <br> (for batch operations) | ✔ | ✔ | 
 | Close         | ✔ | ✔ | 
-| Undo closing <br> (Ctrl+Z) | ✔ | ✔ |
+| Undo closing <br> (Ctrl+Z, optionally with history) | ✔ | ✔ |
 | Move to window | ✔ | ✔ |
 | Reorder       | ✔ | |
 | Add to group <br> (Ctrl+G for a new one) | ✔ | ✔ |
@@ -31,7 +31,7 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | Mute/Unmute   | ✔ | ✔ |
 | Copy link     | ✔ | - |
 | Preview on hover <br> (optional) | ✔ | - |
-| Drag select | - | |
+| Drag select | - | ✔ |
 | Pin/Unpin | | |
 
 ### Groups

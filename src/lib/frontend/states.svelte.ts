@@ -69,6 +69,8 @@ interface IdList<T> {
   add(data: T | T[]): void;
   remove(data: T | T[]): void;
   toggle(data: T | T[]): void;
+  /** Replaces the whole list. */
+  set(data: T[]): void;
   clear(): void;
   get length(): number;
 };
@@ -103,6 +105,13 @@ function createIdList<T>(initial: T[]): IdList<T> {
           setList.add(d);
         }
       });
+    },
+    set(data) {
+      const next = new Set(data);
+      for (const d of [...setList]) {
+        if (!next.has(d)) setList.delete(d);
+      }
+      next.forEach((d) => setList.add(d));
     },
     clear() {
       setList.clear();

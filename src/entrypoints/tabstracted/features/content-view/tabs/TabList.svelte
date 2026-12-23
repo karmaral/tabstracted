@@ -6,6 +6,7 @@
   import { reorderTab, reorderGroup, groupTab, ungroupTab } from '$libF/middleware.svelte';
   import { TabItem, TabGroup } from '.';
   import TabPreview from './TabPreview.svelte';
+  import DragSelect from './DragSelect.svelte';
   import type { ComponentProps } from 'svelte';
   import { DragDropProvider, DragOverlay }  from '@dnd-kit/svelte';
   import { RestrictToWindow } from '@dnd-kit/dom/modifiers';
@@ -222,6 +223,7 @@
 </DragDropProvider>
 
 <TabPreview />
+<DragSelect />
 
 <style>
   :global(.sortable-list) {

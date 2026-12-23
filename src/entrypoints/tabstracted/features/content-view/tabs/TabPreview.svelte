@@ -15,7 +15,7 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   let withImage = $derived(userSettings.value.display.show_previews);
-  let blocked = $derived(renderListState.dragging || menuState.open);
+  let blocked = $derived(renderListState.dragging || renderListState.selecting || menuState.open);
 
   let top = $derived.by(() => {
     if (!anchor) return 0;
