@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { storageLoaded, currentWorkspace } from '$states';
-  import { undoLastAction } from '$libF/middleware.svelte';
+  import { storageLoaded, currentWorkspace, selectedTabs } from '$states';
+  import { batchGroupTabs, undo } from '$libF/middleware.svelte';
   import { Header, ContentFrame } from '$features/content-view';
   import { LoadingWidget } from '$features/ui';
   import MatchPrompt from './MatchPrompt.svelte';
@@ -11,20 +11,24 @@
   const groups = $derived(currentWorkspace.value.groups);
 
   function handleKeys(ev: KeyboardEvent) {
-    const { key, ctrlKey } = ev;
+    if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey) return;
+    // Titles being edited keep their own shortcuts, and don't get here
+    if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
 
-    if (key === 'z' && ctrlKey) {
-      undoLastAction();
-      return;
+    const key = ev.key.toLowerCase();
+    if (key === 'z') {
+      ev.preventDefault();
+      undo();
+    } else if (key === 'g' && selectedTabs.length) {
+      ev.preventDefault();
+      const ids = selectedTabs.array;
+      selectedTabs.clear();
+      batchGroupTabs(ids, -1);
     }
   }
-  
-  onMount(() => {
-    document.addEventListener('keydown', handleKeys);
-
-  });
-
 </script>
+
+<svelte:document onkeydown={handleKeys} />
 
 <main>
   {#if storageLoaded.value && currentWorkspace.value}

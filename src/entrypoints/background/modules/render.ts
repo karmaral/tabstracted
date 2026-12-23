@@ -214,6 +214,19 @@ const render: RenderModule = {
   async announceNotices() {
     await send({ action: 'update:notices_available', payload: {} });
   },
+  /** Only useful right after closing, so unlike other notices it isn't queued. */
+  async offerUndo({ id, windowId, title, amount }) {
+    await send({
+      action: 'update:notices',
+      payload: {
+        data: [{ type: 'tabs_closed', window_id: windowId, undo_id: id, title, amount }],
+        target_window_id: windowId,
+      },
+    });
+  },
+  async announceUndone(windowId) {
+    await send({ action: 'update:undone', payload: { target_window_id: windowId } });
+  },
   /** Goes to every page, any of them could be showing the error. */
   async announceSaveRecovered() {
     await send({ action: 'update:save_recovered', payload: {} });

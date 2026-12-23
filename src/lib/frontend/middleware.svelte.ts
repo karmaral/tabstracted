@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import type { ExtensionActionMessage } from '$types';
-import type { RenderData, TabRenderData, WindowRenderData } from '$types/render';
+import type { Notice, RenderData, TabRenderData, WindowRenderData } from '$types/render';
 import {
   currentWindowId,
   allWindows,
@@ -10,7 +10,7 @@ import {
   waitingMode,
   storageLoaded,
 } from '$states';
-import { dismissSaveError, showNotice } from '$libF/notices';
+import { dismissSaveError, dismissUndo, showNotice } from '$libF/notices';
 
 // abstraction interface for dealing with background.js
 
@@ -51,8 +51,11 @@ function handleRenderMessage(
       break;
     case 'update:notices':
       if (message.payload.target_window_id === currentWindowId.value) {
-        message.payload.data.forEach(showNotice);
+        message.payload.data.forEach((notice: Notice) => showNotice(notice, undo));
       }
+      break;
+    case 'update:undone':
+      if (message.payload.target_window_id === currentWindowId.value) dismissUndo();
       break;
     case 'update:save_recovered':
       dismissSaveError();
@@ -371,11 +374,13 @@ export function updateUserSettings(category: string, key: string, value: unknown
   });
 }
 
-export function undoLastAction() {
-	browser.runtime.sendMessage({
-		action: 'hub.undo_last_action',
-		payload: {
-			context: 'tab',
-		}
-	});
+/** Undoes the window's last action, or a specific one. */
+export function undo(id?: string) {
+  browser.runtime.sendMessage({
+    action: 'hub.undo',
+    payload: {
+      window_id: currentWindowId.value,
+      undo_id: id,
+    },
+  });
 }

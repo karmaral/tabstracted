@@ -30,6 +30,39 @@ A summary of the window's tabs. Where it goes in the UI is still to be decided.
 
 Closing or suspending what it finds would be the natural next step.
 
+## Dragging and selecting
+
+The biggest gap in the tab list. From easiest to hardest:
+
+- **Drag over checkboxes to select**, like in Blender. Press on a checkbox and
+  keep going over the ones below. The first one decides whether it selects or
+  deselects, and the rest get the same. The press must not reach dnd-kit.
+- **Selection box**, like in a file manager. Starts on empty space, never on a
+  tab, so it doesn't compete with dragging. Ctrl or Shift adds to the selection.
+- Both need to scroll the list when the pointer is near its edges.
+- **Drag the whole selection.** Grabbing a selected tab takes them all. The
+  overlay is one card ("3 tabs") and the others fade out in the list.
+- **Drop on a sidebar workspace.** `DragDropProvider` has to wrap the sidebar
+  too, not just the tab list. Workspaces are plain droppables that accept tabs,
+  not sortables. If the workspace is open, the tabs move to its window. If it's
+  closed, they're added to its saved items and closed here.
+- **Drop on an empty slot** at the end of the sidebar list, shown while dragging,
+  to make a new workspace out of them. To decide: does it open in a new window,
+  or is it just saved and the tabs closed?
+
+## YouTube progress
+
+How much of a video was watched, on its tab. Nice to have, after the rest.
+
+- Needs a script on youtube.com that reports the video's time and duration. Ask
+  for that one site when the setting is turned on, like tab previews do.
+- Suspended tabs can't report, so keep the last value and show that.
+
+## Undo
+
+Only closing tabs can be undone. Next could be moving, grouping and ungrouping,
+and deleting a workspace.
+
 ## Workspaces
 
 - Open a workspace in the current window. What happens to the tabs already

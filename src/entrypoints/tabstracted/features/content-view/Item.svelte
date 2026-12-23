@@ -126,6 +126,11 @@
     itemActionsRef.triggerMenu();
   }
 
+  function handleMouseDown(ev: MouseEvent) {
+    // Middle click closes, instead of starting the browser's autoscroll
+    if (ev.button === 1) ev.preventDefault();
+  }
+
   function handleAuxClick(ev: MouseEvent) {
     if (ev.button !== 1) return;
     onAuxClick(ev);
@@ -139,6 +144,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div 
     class={['item-content', 'pointer-target']}
+    onmousedown={handleMouseDown}
     onauxclick={handleAuxClick}
     oncontextmenu={handleContextMenu}
     onclick={handleClick}

@@ -54,7 +54,8 @@ export type Notice =
   /** The window was matched to its workspace without asking. */
   | { type: 'relinked'; window_id: number; title: string; dropped: number }
   /** Not tied to a window, any page can show it. */
-  | { type: 'save_failed'; window_id: null };
+  | { type: 'save_failed'; window_id: null }
+  | { type: 'tabs_closed'; window_id: number; undo_id: string; title: string; amount: number };
 
 export interface WorkspaceRenderData {
   /** Null while the window isn't saved as a workspace */
@@ -84,6 +85,8 @@ export interface RenderModule {
   updateSettings(): Promise<void>;
   updateWorkspaceList(): Promise<void>;
   announceNotices(): Promise<void>;
+  offerUndo(closed: { id: string; windowId: number; title: string; amount: number }): Promise<void>;
+  announceUndone(windowId: number): Promise<void>;
   announceSaveRecovered(): Promise<void>;
   sendNotices(windowId: number): Promise<void>;
   createWindowsRenderData(): Promise<WindowRenderData[]>;

@@ -1,13 +1,19 @@
 import { toast } from 'svelte-sonner';
 import type { Notice } from '$types/render';
+import { ellipsis } from '$libF/utils';
 
 const SAVE_ERROR_ID = 'save_failed';
+const UNDO_ID = 'undo';
 
 export function dismissSaveError() {
   toast.dismiss(SAVE_ERROR_ID);
 }
 
-export function showNotice(notice: Notice) {
+export function dismissUndo() {
+  toast.dismiss(UNDO_ID);
+}
+
+export function showNotice(notice: Notice, undo: (id: string) => void) {
   switch (notice.type) {
     case 'relinked': {
       const { title, dropped } = notice;
@@ -17,6 +23,16 @@ export function showNotice(notice: Notice) {
           : undefined,
         // Losing tabs is worth more time to notice
         duration: dropped ? 10000 : 4000,
+      });
+      break;
+    }
+    case 'tabs_closed': {
+      const { amount, title, undo_id } = notice;
+      toast(amount === 1 ? `Closed “${ellipsis(title, 40)}”` : `Closed ${amount} tabs`, {
+        // One at a time: Ctrl+Z reaches the earlier ones
+        id: UNDO_ID,
+        duration: 6000,
+        action: { label: 'Undo', onClick: () => undo(undo_id) },
       });
       break;
     }

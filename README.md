@@ -23,9 +23,10 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | --- | :---: | :---: |
 | Selection <br> (for batch operations) | ✔ | ✔ | 
 | Close         | ✔ | ✔ | 
+| Undo closing <br> (Ctrl+Z) | ✔ | ✔ |
 | Move to window | ✔ | ✔ |
 | Reorder       | ✔ | |
-| Add to group  | ✔ | ✔ |
+| Add to group <br> (Ctrl+G for a new one) | ✔ | ✔ |
 | Suspend       | ✔ | ✔ |
 | Mute/Unmute   | ✔ | ✔ |
 | Copy link     | ✔ | - |

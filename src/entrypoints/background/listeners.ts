@@ -3,8 +3,15 @@ import registry from './modules/registry';
 import settingsModule from './modules/settings';
 import renderModule from './modules/render';
 import tabsModule from './modules/tabs';
+import undo from './modules/undo';
 import tabstracted from './tabstracted';
 import { createHubTab } from '$libB/utils';
+
+async function closeTabs(ids: number[]) {
+  const closed = await undo.recordClosing(ids);
+  await browser.tabs.remove(ids);
+  if (closed) renderModule.offerUndo(closed);
+}
 
 async function onActionClicked() {
   try {
@@ -75,6 +82,7 @@ function onWindowCreated(window: Browser.windows.Window) {
 
 function onWindowRemoved(windowId: number) {
   registry.windowClosed(windowId);
+  undo.forgetWindow(windowId);
   renderModule.updateWindowsRenderData();
   return;
 }
@@ -94,10 +102,10 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
   const { payload, action } = message;
   switch (action) {
     case 'hub.tab.close':
-      browser.tabs.remove(payload.tab_id);
+      await closeTabs([payload.tab_id]);
       break;
     case 'hub.tab.close_batch':
-      await browser.tabs.remove(payload.tab_ids);
+      await closeTabs(payload.tab_ids);
       response = true;
       break;
     case 'hub.tab.switch_to':
@@ -215,6 +223,12 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
     case 'hub.workspace.rename':
       await registry.ready();
       await registry.rename(payload.workspace_id, payload.title);
+      response = true;
+      break;
+    case 'hub.undo':
+      if (await undo.run(payload.window_id, payload.undo_id)) {
+        renderModule.announceUndone(payload.window_id);
+      }
       response = true;
       break;
     case 'settings.update':
