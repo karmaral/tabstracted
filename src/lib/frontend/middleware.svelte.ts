@@ -153,6 +153,27 @@ export async function batchSuspendTabs(ids: number[]): Promise<void> {
 }
 
 
+export async function muteTab(tabId: number, muted: boolean) {
+  await browser.runtime.sendMessage({
+    action: 'hub.tab.mute',
+    payload: {
+      tab_id: tabId,
+      muted,
+    },
+  });
+}
+
+export async function batchMuteTabs(ids: number[], muted: boolean) {
+  await browser.runtime.sendMessage({
+    action: 'hub.tab.mute_batch',
+    payload: {
+      tab_ids: ids,
+      muted,
+    },
+  });
+}
+
+
 /* GROUPS */
 export async function groupTab(id: number, groupId: number) {
   await browser.runtime.sendMessage({
@@ -199,6 +220,16 @@ export async function reorderGroup(groupId: number, newPos: number) {
 			group_id: groupId,
 			new_pos: newPos,
 		},
+  });
+}
+
+export async function renameGroup(groupId: number, title: string) {
+  await browser.runtime.sendMessage({
+    action: 'hub.group.rename',
+    payload: {
+      group_id: groupId,
+      title,
+    },
   });
 }
 

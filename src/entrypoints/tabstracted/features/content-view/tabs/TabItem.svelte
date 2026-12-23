@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { onMount, getContext, tick } from 'svelte';
   import type { TabRenderData } from '$types/render';
   import type { MenuOption } from '$types';
-  import { selectedTabs, allWindows, menuState } from '$states';
-  import { closeTab, switchToTab, moveToWindow, suspendTab } from '$libF/middleware.svelte';
+  import { selectedTabs, allWindows, currentWorkspace, menuState } from '$states';
+  import { closeTab, switchToTab, moveToWindow, suspendTab, muteTab, groupTab } from '$libF/middleware.svelte';
   import { ellipsis } from '$libF/utils';
   import { Item } from '$features/content-view';
   import { renderListState } from './states.svelte';
@@ -12,6 +11,7 @@
 
   import { XMark } from '@steeze-ui/heroicons';
   import tabItemOptions from './tab-item-options';
+  import { fallbackGroupTitle } from './tab-group-options';
 
   const fallbackSvg = `
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="#aeaeae" >
@@ -52,7 +52,7 @@
     return keys.filter((cl: string) => tabStates[cl]).join(' ');
   });
 
-  let options: MenuOption[] = $state([]);
+  let options: MenuOption[] = $derived.by(syncOptions);
 
   const isRoot = $derived(data.group_id === -1);
   const accept: [string, ...string[]] = $derived.by(() => {
@@ -75,19 +75,37 @@
 
 
   const optionCallbacks: Record<string, (...args: any[]) => unknown> = {
+    'add_to_group': (groupId: number) => handleAddToGroup(groupId),
+    'new_group': () => handleAddToGroup(-1),
     'move_to_window': (windowId: number) => handleMoveToWindow(windowId),
     'new_window': () => handleMoveToWindow(-1),
     'close': handleClose,
     'suspend': handleSuspend,
+    'mute': handleMute,
+    'copy_link': handleCopyLink,
   };
+
+  /** Live targets (windows or groups) for the submenus, minus the one this tab is already in. */
+  function getTargets(source: MenuOption['children_source']) {
+    if (source === 'window') {
+      return allWindows.value.filter((w) => w.id !== data.window_id);
+    }
+    if (source === 'group') {
+      return currentWorkspace.value.groups
+        .filter((g) => g.id !== data.group_id)
+        .map((g) => ({ id: g.id, title: g.title || fallbackGroupTitle }));
+    }
+    return null;
+  }
 
   function syncOptions() {
     const syncedOptions = tabItemOptions.map((obj) => ({...obj }));
 
     syncedOptions.forEach((opt, i) => {
       const optId = opt.id as string;
-      if (opt.children_source === 'window') {
-        opt.children = allWindows.value.map((w) => {
+      const targets = getTargets(opt.children_source);
+      if (targets) {
+        opt.children = targets.map((w) => {
           const optionCallback = optionCallbacks.hasOwnProperty(optId) ? optionCallbacks[optId] : undefined;
           const result: MenuOption = {
             type: 'entry',
@@ -96,7 +114,7 @@
             callback: () => optionCallback?.(w.id),
           };
           return result;
-        }).filter(ch => parseInt(ch.id!) !== data.window_id);
+        });
 
         
         if (tabItemOptions[i].children) {
@@ -121,6 +139,10 @@
         if (optionCallback) {
           opt.callback = optionCallback;
         }
+      }
+
+      if (opt.id === 'mute' && data.muted) {
+        opt.label = 'Unmute';
       }
 
       if (opt.id === 'suspend') {
@@ -158,6 +180,21 @@
     menuState?.closeAction();
   }
 
+  function handleMute() {
+    muteTab(id, !data.muted);
+    menuState?.closeAction();
+  }
+
+  function handleCopyLink() {
+    navigator.clipboard.writeText(data.url);
+    menuState?.closeAction();
+  }
+
+  function handleAddToGroup(groupId: number) {
+    groupTab(id, groupId);
+    menuState?.closeAction();
+  }
+
   function handleSwitchTo(ev: MouseEvent) {
     // const item = document.querySelector(`li.item[data-id="${id}"]`);
     // if (item && item.classList.contains('muuri-item-releasing')) return;
@@ -177,17 +214,6 @@
     moveToWindow(id, windowId);
     menuState?.closeAction();
   }
-
-
-  $effect(() => {
-    if (menuState.open) {
-      options = syncOptions();
-    }
-  });
-
-  onMount(() => {
-    options = syncOptions();
-  });
 </script>
 
 <Item

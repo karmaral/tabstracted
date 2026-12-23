@@ -53,5 +53,6 @@ export interface TabAttributes {
   favicon_url?: string | undefined;
   pinned?: boolean;
   suspended?: boolean;
+  muted?: boolean;
   [key: string]: unknown;
 }

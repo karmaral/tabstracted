@@ -48,6 +48,7 @@ const render: RenderModule = {
         tabEntry.attributes.favicon_url = tab.favIconUrl
         tabEntry.attributes.pinned = tab.pinned;
         tabEntry.attributes.suspended = tab.discarded;
+        tabEntry.attributes.muted = tab.mutedInfo?.muted ?? false;
       }
       else if ('attributes' in tab) { // tab is Tab
         Object.assign(tabEntry, tab);
@@ -72,6 +73,7 @@ const render: RenderModule = {
         favicon_url: tab.attributes.favicon_url as string,
         pinned: tab.attributes.pinned as boolean,
         suspended: tab.attributes.suspended as boolean,
+        muted: tab.attributes.muted as boolean,
         group_id: tab.group_id as number,
         window_id: tab.window_id as number,
         guid: '',

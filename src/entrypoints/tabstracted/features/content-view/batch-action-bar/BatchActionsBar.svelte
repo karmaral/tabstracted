@@ -1,19 +1,22 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { fly } from 'svelte/transition';
-  import { Check, EllipsisVertical, MinusSmall, Moon, XMark, SpeakerXMark  } from '@steeze-ui/heroicons';
+  import { Check, EllipsisVertical, MinusSmall, Moon, XMark, SpeakerWave, SpeakerXMark } from '@steeze-ui/heroicons';
   import { Icon } from '@steeze-ui/svelte-icon';
   import type { ActionOption, MenuOption } from '$types';
   import { allWindows, currentWindowId, currentWorkspace, currentView, selectedTabs, menuState } from '$states';
-  import { batchCloseTabs, batchMoveToWindow, batchSuspendTabs } from '$libF/middleware.svelte';
+  import { batchCloseTabs, batchGroupTabs, batchMoveToWindow, batchMuteTabs, batchSuspendTabs } from '$libF/middleware.svelte';
   import { sleep } from '$lib/utils';
   import { MenuTrigger } from '$features/ui/menu';
 
   import { tabItemOptions } from '$features/content-view/tabs';
+  import { fallbackGroupTitle } from '$features/content-view/tabs/tab-group-options';
 
   const optionCallbacks: Record<string, () => unknown> = {
     'close': handleClose,
     'suspend': handleSuspend,
+    'mute': handleMute,
+    'new_group': () => handleAddToGroup(-1),
     'new_window': () => handleMoveToWindow(-1),
   };
 
@@ -43,6 +46,18 @@
       }));
   }
 
+  function getGroupOptions(): MenuOption[] {
+    return currentWorkspace.value.groups.map((g) => ({
+      type: 'entry',
+      id: g.id.toString(),
+      label: g.title || fallbackGroupTitle,
+      callback: () => {
+        menuState.closeAction();
+        return handleAddToGroup(g.id);
+      },
+    }));
+  }
+
   let options: MenuOption[] = $derived.by(() => {
     return tabItemOptions
       .filter(opt => !opt.single_only)
@@ -53,13 +68,22 @@
         if (opt.children_source === 'window') {
           live.children.unshift(...getWindowOptions());
         }
+        if (opt.children_source === 'group') {
+          live.children.unshift(...getGroupOptions());
+        }
       }
-      live.label = `${opt.label} (${selected})`;
+      const label = opt.id === 'mute' && allMuted ? 'Unmute' : opt.label;
+      live.label = `${label} (${selected})`;
       return live;
     });
   });
 
   let selected = $derived(selectedTabs.array.length);
+  let allMuted = $derived(
+    currentWorkspace.value.tabs
+      .filter((t) => selectedTabs.array.includes(t.id))
+      .every((t) => t.muted)
+  );
   let allSelected = $derived(selectedTabs.array.length === currentWorkspace.value.tabs.length);
   
 
@@ -69,12 +93,12 @@
 
   let menuTriggerRef: HTMLButtonElement = $state(document.createElement('button'));
 
-  const actions: ActionOption[] = [
+  const actions: ActionOption[] = $derived([
     {
       id: 'mute',
-      label: 'Mute',
+      label: allMuted ? 'Unmute' : 'Mute',
       callback: handleMute,
-      iconSource: SpeakerXMark,
+      iconSource: allMuted ? SpeakerWave : SpeakerXMark,
     },
     {
       id: 'suspend',
@@ -88,7 +112,7 @@
       callback: handleClose,
       iconSource: XMark,
     },
-  ];
+  ]);
 
   function handleSelectAll() {
     if (allSelected) {
@@ -128,7 +152,14 @@
   }
 
   function handleMute() {
-    
+    batchMuteTabs(selectedTabs.array, !allMuted);
+    handleClearSelection();
+  }
+
+  async function handleAddToGroup(groupId: number) {
+    const ids = selectedTabs.array;
+    handleClearSelection();
+    await batchGroupTabs(ids, groupId);
   }
 
   function deselectHandler(ev: MouseEvent) {

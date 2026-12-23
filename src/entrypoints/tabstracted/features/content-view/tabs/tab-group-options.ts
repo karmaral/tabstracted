@@ -1,5 +1,7 @@
 import type { MenuOption } from '$types';
 
+export const fallbackGroupTitle = 'Group (unnamed)';
+
 const options: MenuOption[] = [
   {
     id: 'close_all',

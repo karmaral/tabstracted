@@ -107,6 +107,14 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       await tabsModule.suspend(payload.tab_ids);
       response = true;
       break;
+    case 'hub.tab.mute':
+      await tabsModule.mute(payload.tab_id, payload.muted);
+      response = true;
+      break;
+    case 'hub.tab.mute_batch':
+      await tabsModule.mute(payload.tab_ids, payload.muted);
+      response = true;
+      break;
     case 'hub.tab.group':
       await tabsModule.group(payload.group_id, payload.tab_id);
       response = true;
@@ -125,6 +133,10 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       break;
     case 'hub.group.reorder':
       await tabsModule.reorderGroup(payload.group_id, payload.new_pos)
+      response = true;
+      break;
+    case 'hub.group.rename':
+      await tabsModule.renameGroup(payload.group_id, payload.title);
       response = true;
       break;
     case 'hub.group.collapse':

@@ -22,19 +22,23 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | Selection <br> (for batch operations) | ✔ | ✔ | 
 | Close         | ✔ | ✔ | 
 | Move to window | ✔ | ✔ |
-| Reorder       | | |
-| Add to group  | | |
+| Reorder       | ✔ | |
+| Add to group  | ✔ | ✔ |
 | Suspend       | ✔ | ✔ |
+| Mute/Unmute   | ✔ | ✔ |
+| Copy link     | ✔ | - |
 | Drag select | - | |
 | Pin/Unpin | | |
 
 ### Groups
 | Functionality | Single | Batch |
 | --- | :---: | :---: |
-| Rename | | - |
-| Ungroup  | | |
+| Rename | ✔ | - |
+| Reorder | ✔ | |
+| Ungroup  | ✔ | |
 | Collapse/Expand | ✔ | |
-| Move to window |  |  |
+| Mute/Unmute | ✔ | |
+| Move to window | ✔ |  |
 
 ## Documentation
 

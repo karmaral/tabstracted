@@ -42,6 +42,19 @@ const tabs: TabsModule = {
     // which tears the group apart.
     await browser.tabGroups.move(groupId, { index });
   },
+  async renameGroup(groupId, title) {
+    await browser.tabGroups.update(groupId, { title });
+  },
+  async mute(tabIds, muted) {
+    const ids = Array.isArray(tabIds) ? tabIds : [tabIds];
+    for (const id of ids) {
+      try {
+        await browser.tabs.update(id, { muted });
+      } catch (err) {
+        console.log(err);
+      }
+    }
+  },
   async suspend(tabIds) {
     const ids = Array.isArray(tabIds) ? tabIds : [tabIds];
     for (const id of ids) {

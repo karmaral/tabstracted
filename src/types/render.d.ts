@@ -13,6 +13,7 @@ export interface TabRenderData {
   favicon_url: string;
   pinned: boolean;
   suspended: boolean;
+  muted: boolean;
 }
 
 export interface GroupRenderData {

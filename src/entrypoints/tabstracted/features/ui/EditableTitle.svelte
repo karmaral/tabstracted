@@ -25,6 +25,11 @@
 
   let classes = $derived(classList.join(' '));
   let isRenaming: boolean = $state(false);
+  // Shows the submitted value until the updated `title` arrives.
+  let shownTitle = $derived(title);
+  // Editing mutates the DOM directly, so the text is rebuilt after each edit.
+  let editVersion: number = $state(0);
+  let cancelled = false;
   let ref: HTMLElement = $state(document.createElement('div'));
 
   /**
@@ -38,21 +43,35 @@
 
   function handleKeys(e: KeyboardEvent): void {
     if (!isRenaming) return;
+    // Keep typing from triggering outer shortcuts (undo, keyboard sorting)
+    e.stopPropagation();
     if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault();
+      cancelled = e.key === 'Escape';
       ref.blur();
     }
   }
 
   async function handleRename(): Promise<void> {
+    if (isRenaming) return;
     isRenaming = true;
+    cancelled = false;
     await tick();
     ref.focus();
+    window.getSelection()?.selectAllChildren(ref);
   }
 
   async function handleSubmit(): Promise<void> {
+    if (!isRenaming) return;
+    const newTitle = ref.innerText.trim();
+    const changed = !cancelled && newTitle !== title;
+
     isRenaming = false;
+    if (changed && newTitle) shownTitle = newTitle;
+    editVersion++;
     await tick();
-    renameAction(ref.innerText);
+
+    if (changed) renameAction(newTitle);
   }
 
 </script>
@@ -68,12 +87,14 @@
   role="textbox"
   tabindex="0"
 >
-  <span
-    class="editable-title"
-    class:active={isRenaming}
-  >
-      {title}
-  </span>
+  {#key editVersion}
+    <span
+      class="editable-title"
+      class:active={isRenaming}
+    >
+        {shownTitle}
+    </span>
+  {/key}
 </svelte:element>
 
 

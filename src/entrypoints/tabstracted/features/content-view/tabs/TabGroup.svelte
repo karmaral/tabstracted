@@ -1,22 +1,19 @@
 <script lang="ts">
-  import { onMount, getContext } from 'svelte';
   import { ArrowsPointingIn, ArrowsPointingOut, ChevronDown, ChevronUp } from '@steeze-ui/heroicons'
   import type { MenuOption } from '$types';
   import type { TabRenderData, GroupRenderData } from '$types/render';
   import { Item } from '$features/content-view';
   import { EditableTitle, Checkbox } from '$features/ui';
-  import { batchCloseTabs, batchMoveToWindow, collapseGroup, batchUngroupTabs } from '$libF/middleware.svelte';
+  import { batchCloseTabs, batchMoveToWindow, collapseGroup, batchUngroupTabs, batchMuteTabs, renameGroup } from '$libF/middleware.svelte';
   import { allWindows, menuState, selectedTabs } from '$states';
   // import { getDiff, refreshList } from './tab-list-utils';
 
-  import tabGroupOptions from './tab-group-options';
+  import tabGroupOptions, { fallbackGroupTitle } from './tab-group-options';
   import { TabItem, contextKey } from '.';
   import { Icon } from '@steeze-ui/svelte-icon';
   import Droppable from '$features/ui/sortable/Droppable.svelte';
   import { nestedListCollision } from '$features/ui/sortable';
   import { syncDragHeight } from './animate-height';
-
-  const fallbackTitle = 'Group (unnamed)';
 
   interface Props {
     data: GroupRenderData;
@@ -45,7 +42,7 @@
     tab_ids,
     collapsed_browser
   } = $derived(data);
-  let title = $derived(data.title || fallbackTitle);
+  let title = $derived(data.title || fallbackGroupTitle);
 
   let collapsed_ui: boolean = $state(false);
 
@@ -72,13 +69,17 @@
     }
   ]);
 
-  let options: MenuOption[] = $state([]);
+  let titleRef: ReturnType<typeof EditableTitle> | undefined = $state();
+  let allMuted = $derived(childrenData.every((t) => t.muted));
+
+  let options: MenuOption[] = $derived.by(syncOptions);
 
   const optionCallbacks: Record<string, (...args: any[]) => unknown> = {
     'close_all': handleCloseAll,
     'ungroup': handleUngroup,
     'move_to_window': (windowId: number) => handleMoveToWindow(windowId),
-    'rename': () => {},
+    'rename': handleRenameOption,
+    'mute_all': handleMuteAll,
   };
 
   function syncOptions() {
@@ -114,6 +115,10 @@
         }
       }
 
+      if (opt.id === 'mute_all' && allMuted) {
+        opt.label = 'Unmute All';
+      }
+
       if (!opt.children?.length && optionCallback) {
         opt.callback = optionCallback;
       }
@@ -133,6 +138,16 @@
 
   function handleCloseAll() {
     batchCloseTabs(tab_ids);
+  }
+
+  function handleRenameOption() {
+    menuState.closeAction();
+    titleRef?.edit();
+  }
+
+  function handleMuteAll() {
+    batchMuteTabs(tab_ids, !allMuted);
+    menuState.closeAction();
   }
 
   async function handleUngroup() {
@@ -171,15 +186,6 @@
     }
   });
 
-  $effect(() => {
-    if (allWindows.value) {
-      options = syncOptions();
-    }
-  });
-
-  onMount(() => {
-    options = syncOptions();
-  });
 </script>
 
 <Item
@@ -212,7 +218,8 @@
       <span style="font-family: monospace; opacity: .8; font-size: 12px;">{JSON.stringify(data.index_span)}</span>
       <EditableTitle {title}
         classList={['tab-group-title']}
-        renameAction={console.log}
+        renameAction={(newTitle) => renameGroup(id, newTitle)}
+        bind:this={titleRef}
       />
       <span class="tab-group-amount">{tabsAmountLabel}</span>
       <div class="tab-group-collapsed">
