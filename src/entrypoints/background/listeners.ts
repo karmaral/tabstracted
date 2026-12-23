@@ -18,6 +18,15 @@ async function onTabUpdated(tabId: number, changeInfo: Browser.tabs.TabChangeInf
   // registry.listeners.tabUpdated(tabId, tab);
   renderModule.updateRenderData(tab.windowId);
   // TODO: the skeleton loading could be called from here
+
+  // Windows are labelled after their active tab
+  if (tab.active) {
+    renderModule.updateWindowsRenderData();
+  }
+}
+
+function onTabActivated(_activeInfo: { tabId: number; windowId: number }) {
+  renderModule.updateWindowsRenderData();
 }
 
 function onTabMoved(tabId: number, moveInfo: Browser.tabs.TabMoveInfo) {
@@ -184,6 +193,7 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
 
 export function addListeners() {
   browser.tabs.onUpdated.addListener(onTabUpdated);
+  browser.tabs.onActivated.addListener(onTabActivated);
   browser.tabs.onMoved.addListener(onTabMoved);
   browser.tabs.onDetached.addListener(onTabDetached);
   browser.tabs.onAttached.addListener(onTabAttached);

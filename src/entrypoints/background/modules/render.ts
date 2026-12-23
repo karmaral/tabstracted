@@ -218,7 +218,8 @@ const render: RenderModule = {
       if (!w.tabs || !w.tabs.length) return;
       const id = w.id ?? -1;
       const labelTab = w.tabs.filter((t) => t.active)[0] || w.tabs.at(-1);
-      const title = labelTab.title as string;
+      // The title is empty until the page starts loading
+      const title = labelTab.title || labelTab.pendingUrl || labelTab.url || 'New Window';
       renderData.push({ id, title });
     });
 
