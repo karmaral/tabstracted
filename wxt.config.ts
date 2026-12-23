@@ -22,6 +22,8 @@ export default defineConfig({
     default_locale: 'en',
     // Requested when the user turns on tab previews
     optional_host_permissions: ['<all_urls>'],
+    // Requested when the user wants undo to keep the history
+    optional_permissions: ['sessions'],
     permissions: [
       'storage',
       'unlimitedStorage',

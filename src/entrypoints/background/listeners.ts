@@ -252,6 +252,7 @@ export function addListeners() {
 
   settingsModule.onChange = async () => {
     previews.applySetting();
+    undo.applySetting();
     renderModule.updateSettings();
     const windows = await browser.windows.getAll({ windowTypes: ['normal'] });
     windows.forEach((w) => renderModule.updateRenderData(w.id!));
@@ -280,7 +281,10 @@ export function addListeners() {
 
   browser.runtime.onMessage.addListener(onMessage);
 
-  browser.permissions.onRemoved.addListener(() => previews.onPermissionRemoved());
+  browser.permissions.onRemoved.addListener(() => {
+    previews.onPermissionRemoved();
+    undo.onPermissionRemoved();
+  });
 
   browser.action.onClicked.addListener(onActionClicked);
 }

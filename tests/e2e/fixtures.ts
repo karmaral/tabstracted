@@ -23,9 +23,9 @@ export class App {
 
   constructor(private info: TestInfo) {}
 
-  async start({ allSites = false } = {}) {
+  async start({ granted = false } = {}) {
     if (!existsSync(BUILD)) throw new Error('Build the extension first: npm run build');
-    if (allSites) this.extension = this.copyWithAllSites();
+    if (granted) this.extension = this.copyWithPermissions();
 
     this.server = createServer((req, res) => {
       res.setHeader('content-type', 'text/html');
@@ -35,15 +35,16 @@ export class App {
     await this.launch();
   }
 
-  /** The permission prompt can't be clicked from a test, so this skips it. */
-  private copyWithAllSites() {
+  /** The permission prompt can't be clicked from a test, so this grants the optional ones. */
+  private copyWithPermissions() {
     const copy = this.info.outputPath('extension');
     cpSync(BUILD, copy, { recursive: true });
     const path = join(copy, 'manifest.json');
-    const { optional_host_permissions, ...manifest } = JSON.parse(readFileSync(path, 'utf8'));
+    const { optional_host_permissions, optional_permissions, ...manifest } = JSON.parse(readFileSync(path, 'utf8'));
     writeFileSync(path, JSON.stringify({
       ...manifest,
       host_permissions: optional_host_permissions,
+      permissions: [...manifest.permissions, ...optional_permissions],
     }));
     return copy;
   }
@@ -220,7 +221,29 @@ export async function pick(page: Page, label: string, sublabel?: string) {
   await page.locator('.sub-menu .menu-item', { hasText: sublabel }).first().click();
 }
 
-/** Drops a tab over another one. `at` goes from its top (0) to its bottom (1). */
+/** The list as it's on screen, in the format of `app.strip` (without pinned tabs). */
+function shownOrder(page: Page): Promise<string> {
+  return page.locator('.droppable.root').evaluate((root) => {
+    const name = (item: Element) => (
+      item.querySelector('.tab-title')!.textContent!.trim().replace('Page /', '')
+    );
+    return [...root.children]
+      .map((child) => child.querySelector<HTMLElement>('.item')!)
+      .map((item) => {
+        if (item.dataset.type === 'tab') return name(item);
+        const title = item.querySelector('.tab-group-title')!.textContent!.trim();
+        return `${title}[${[...item.querySelectorAll('.item')].map(name).join(' ')}]`;
+      })
+      .filter((text) => !text.startsWith('Tabstracted'))
+      .join(' ');
+  });
+}
+
+/**
+ * Drops a tab over another one. `at` goes from its top (0) to its bottom (1).
+ * Returns the order that was on screen right before letting go. Neighbors move
+ * out of the way during the drag, so the exact spot can vary.
+ */
 export async function drag(page: Page, from: string, to: string, at: number) {
   const start = (await row(page, from).boundingBox())!;
   const end = (await row(page, to).boundingBox())!;
@@ -230,7 +253,9 @@ export async function drag(page: Page, from: string, to: string, at: number) {
   await page.mouse.move(x, end.y + end.height * at, { steps: 25 });
   // Let the list settle around the dragged tab
   await page.waitForTimeout(500);
+  const shown = await shownOrder(page);
   await page.mouse.up();
+  return shown;
 }
 
 export async function setSetting(page: Page, label: string, value: boolean) {
@@ -247,12 +272,12 @@ export async function rename(page: Page, title: string) {
   await expect(page.locator('.workspace-title')).toHaveText(title);
 }
 
-export const test = base.extend<{ allSites: boolean; app: App }>({
-  allSites: [false, { option: true }],
-  app: async ({ allSites }, use, info) => {
+export const test = base.extend<{ granted: boolean; app: App }>({
+  granted: [false, { option: true }],
+  app: async ({ granted }, use, info) => {
     const app = new App(info);
     try {
-      await app.start({ allSites });
+      await app.start({ granted });
       await use(app);
     } finally {
       await app.stop();

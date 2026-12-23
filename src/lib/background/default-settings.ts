@@ -6,6 +6,9 @@ const userSettings: UserSettings = {
     show_previews: false,
     previews_ignored_sites: '',
   },
+  behavior: {
+    undo_keeps_history: false,
+  },
   // Not used yet
   notices: {
     ungroup_last_tab: true,

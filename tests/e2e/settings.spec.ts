@@ -24,7 +24,7 @@ test('previews stay off when access is denied', async ({ app }) => {
 });
 
 test.describe('previews', () => {
-  test.use({ allSites: true });
+  test.use({ granted: true });
 
   test('shows visited tabs, except on ignored sites', async ({ app }) => {
     const win = await app.openWindow('a', 'b', 'c');

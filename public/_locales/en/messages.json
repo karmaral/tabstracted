@@ -2,6 +2,9 @@
   "settings__display": {
     "message": "Display"
   },
+  "settings__behavior": {
+    "message": "Behavior"
+  },
   "settings__debug": {
     "message": "Debug"
   },
@@ -16,6 +19,12 @@
   },
   "setting__previews_ignored_sites": {
     "message": "Never capture these sites (one per line)"
+  },
+  "setting__undo_keeps_history": {
+    "message": "Keep a tab's back and forward history when undoing."
+  },
+  "setting__undo_keeps_history__caption": {
+    "message": "Uses the browser's list of recently closed tabs, which can include other devices signed in to your account. It's only used to reopen the tabs you closed."
   },
   "setting__show_ids": {
     "message": "Show tab IDs and indexes."

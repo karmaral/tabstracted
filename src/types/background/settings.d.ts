@@ -6,6 +6,10 @@ export interface UserSettings {
     /** Sites that are never captured, one per line */
     previews_ignored_sites: string;
   };
+  behavior: {
+    /** Needs the `sessions` permission, see modules/undo.ts */
+    undo_keeps_history: boolean;
+  };
   notices: {
     ungroup_last_tab: boolean;
     ungroup: boolean;

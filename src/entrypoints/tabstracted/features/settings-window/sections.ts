@@ -11,7 +11,7 @@ interface Section {
     /** Another setting of the group that must be on for this one to show */
     requires?: string;
     /** Requested when the setting is turned on, which only happens if it's granted. */
-    permission?: { origins: string[] };
+    permission?: Browser.permissions.Permissions;
   }[];
 }
 
@@ -35,6 +35,18 @@ const sections: Section[] = [
         type: 'text',
         placeholder: 'mail.google.com\nmybank.com',
         requires: 'show_previews',
+      },
+    ],
+  },
+  {
+    group: 'behavior',
+    title: browser.i18n.getMessage('settings__behavior'),
+    entries: [
+      {
+        key: 'undo_keeps_history',
+        label: browser.i18n.getMessage('setting__undo_keeps_history'),
+        caption: browser.i18n.getMessage('setting__undo_keeps_history__caption'),
+        permission: { permissions: ['sessions'] },
       },
     ],
   },

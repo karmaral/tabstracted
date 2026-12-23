@@ -1,9 +1,15 @@
+import settings from './settings';
+
 /**
  * Reopens tabs that were closed from Tabstracted.
  *
- * `sessions.restore()` would also bring back their history, but its permission
- * makes the browser warn about reading history on all signed-in devices.
+ * They're opened again from their URL. `sessions.restore()` also brings back
+ * their history, but having that permission from the start would change the
+ * install warning to reading history "on all your signed-in devices". So it's
+ * optional, and behind a setting. Asking for it later doesn't show a prompt.
  */
+
+export const HISTORY_PERMISSION: Browser.permissions.Permissions = { permissions: ['sessions'] };
 
 const SESSION_KEY = 'undo_stack';
 const MAX_ENTRIES = 20;
@@ -49,30 +55,60 @@ async function groupExists(groupId: number, windowId: number) {
   }
 }
 
+async function keepsHistory() {
+  await settings.ready();
+  return settings.cache.behavior.undo_keeps_history
+    && browser.permissions.contains(HISTORY_PERMISSION);
+}
+
+/** Null if the browser doesn't remember the tab, it only keeps the last 25. */
+async function restoreWithHistory(url: string) {
+  try {
+    const recent = await browser.sessions.getRecentlyClosed();
+    const sessionId = recent.find((s) => s.tab?.url === url)?.tab?.sessionId;
+    if (!sessionId) return null;
+    return (await browser.sessions.restore(sessionId)).tab?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function reopen({ window_id: windowId, tabs }: UndoEntry) {
   /** Groups that had to be created again: old id -> new id */
   const recreated = new Map<number, number>();
+  const withHistory = await keepsHistory();
+  const [active] = await browser.tabs.query({ windowId, active: true });
 
   // In order, so that every tab lands on its original index
   for (const { url, index, pinned, group } of tabs) {
     try {
-      const { id } = await browser.tabs.create({ windowId, url, index, pinned, active: false });
-      if (!group) continue;
-
-      const groupId = recreated.get(group.id) ?? group.id;
-      if (await groupExists(groupId, windowId)) {
-        await browser.tabs.group({ tabIds: id!, groupId });
-        await browser.tabs.move(id!, { index });
+      let id = withHistory ? await restoreWithHistory(url) : null;
+      if (id === null) {
+        id = (await browser.tabs.create({ windowId, url, index, pinned, active: false })).id!;
       } else {
-        const newId = await browser.tabs.group({ tabIds: id!, createProperties: { windowId } });
-        const { title, color, collapsed } = group;
-        await browser.tabGroups.update(newId, { title, color, collapsed });
-        recreated.set(group.id, newId);
+        await browser.tabs.update(id, { pinned });
+        await browser.tabs.move(id, { windowId, index });
+      }
+
+      if (group) {
+        const groupId = recreated.get(group.id) ?? group.id;
+        if (await groupExists(groupId, windowId)) {
+          await browser.tabs.group({ tabIds: id, groupId });
+          await browser.tabs.move(id, { index });
+        } else {
+          const newId = await browser.tabs.group({ tabIds: id, createProperties: { windowId } });
+          const { title, color, collapsed } = group;
+          await browser.tabGroups.update(newId, { title, color, collapsed });
+          recreated.set(group.id, newId);
+        }
       }
     } catch (err) {
       console.log(err);
     }
   }
+
+  // Restoring a session switches to it
+  if (withHistory && active?.id) await browser.tabs.update(active.id, { active: true });
 }
 
 const undo = {
@@ -122,6 +158,22 @@ const undo = {
     });
     if (entry) await reopen(entry);
     return entry !== null;
+  },
+  /** Gives the permission back when the setting is turned off. */
+  async applySetting() {
+    await settings.ready();
+    if (settings.cache.behavior.undo_keeps_history) return;
+    if (await browser.permissions.contains(HISTORY_PERMISSION)) {
+      await browser.permissions.remove(HISTORY_PERMISSION);
+    }
+  },
+  /** The user can also take the permission away from the browser's own settings. */
+  async onPermissionRemoved() {
+    await settings.ready();
+    if (settings.cache.behavior.undo_keeps_history
+      && !await browser.permissions.contains(HISTORY_PERMISSION)) {
+      await settings.update('behavior', 'undo_keeps_history', false);
+    }
   },
   forgetWindow(windowId: number) {
     return change((stack) => {
