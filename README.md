@@ -44,6 +44,16 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | Mute/Unmute | ✔ | |
 | Move to window | ✔ |  |
 
+## Tests
+
+| Command | What it runs |
+| --- | --- |
+| `npm run check` | Types |
+| `npm test` | Unit tests for the pure logic, in `tests/unit` |
+| `npm run test:e2e` | Builds the extension and uses it in a real browser, in `tests/e2e` |
+
+The browser tests need Playwright's Chromium, once: `npx playwright install chromium`.
+
 ## Documentation
 
 Design notes for the trickier subsystems live in [`docs/`](docs/):
