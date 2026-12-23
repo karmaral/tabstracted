@@ -37,7 +37,11 @@ export function showNotice(notice: Notice, undo: (id: string) => void) {
       break;
     }
     case 'tabs_moved':
-      toast(`Moved ${notice.amount} tab${notice.amount === 1 ? '' : 's'} to “${notice.title}”`);
+      toast(`Moved ${notice.amount} tab${notice.amount === 1 ? '' : 's'} to “${notice.title}”`, {
+        id: UNDO_ID,
+        duration: 6000,
+        action: { label: 'Undo', onClick: () => undo(notice.undo_id) },
+      });
       break;
     case 'save_failed':
       toast.error("Couldn't save your workspaces", {

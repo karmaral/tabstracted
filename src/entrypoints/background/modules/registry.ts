@@ -3,7 +3,7 @@ import type { SavedGroup, SavedTab, Workspace, WorkspaceItem } from '$types/mode
 import type { Notice } from '$types/render';
 import { NAME_WORKSPACE_HASH } from '$lib/utils';
 import { GUID } from '$libB/utils';
-import { isMeaningful, matchWindows } from './match';
+import { isMeaningful, matchWindows, workspaceTabs } from './match';
 import { restoreItems } from './restore';
 
 /**
@@ -293,6 +293,32 @@ const registry: RegistryModule = {
     if (saveFailed) workspace.items = previous;
     registry.onChange([]);
     return !saveFailed;
+  },
+  hasSavedTab(guid, url) {
+    const workspace = workspaces[guid];
+    return Boolean(workspace) && workspaceTabs(workspace).some((t) => t.url === url);
+  },
+  async removeSavedTab(guid, url) {
+    const workspace = workspaces[guid];
+    if (!workspace) return;
+
+    const removed = workspaceTabs(workspace).findLast((t) => t.url === url);
+    workspace.items = workspace.items.flatMap((item): WorkspaceItem[] => {
+      if (item.type === 'tab') return item === removed ? [] : [item];
+      const tabs = item.tabs.filter((t) => t !== removed);
+      return tabs.length ? [{ ...item, tabs }] : [];
+    });
+    workspace.updated_at = Date.now();
+    await writeWorkspaces();
+    registry.onChange([]);
+  },
+  async discardIfEmpty(guid) {
+    const windowId = findWindow(guid);
+    if (windowId === null) return;
+    const tabs = await browser.tabs.query({ windowId });
+    if (tabs.some(isSaveable)) return;
+    await registry.remove(guid);
+    await browser.windows.remove(windowId);
   },
   async rename(guid, title) {
     const workspace = workspaces[guid];

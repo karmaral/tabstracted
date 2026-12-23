@@ -57,7 +57,7 @@ export type Notice =
   | { type: 'save_failed'; window_id: null }
   | { type: 'tabs_closed'; window_id: number; undo_id: string; title: string; amount: number }
   /** To another workspace */
-  | { type: 'tabs_moved'; window_id: number; title: string; amount: number };
+  | { type: 'tabs_moved'; window_id: number; undo_id: string; title: string; amount: number };
 
 export interface WorkspaceRenderData {
   /** Null while the window isn't saved as a workspace */

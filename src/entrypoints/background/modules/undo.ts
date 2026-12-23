@@ -1,9 +1,10 @@
+import registry from './registry';
 import settings from './settings';
 
 /**
- * Reopens tabs that were closed from Tabstracted.
+ * Brings back tabs that were closed from Tabstracted, or moved to a workspace.
  *
- * They're opened again from their URL. `sessions.restore()` also brings back
+ * Closed ones are opened again from their URL. `sessions.restore()` also brings back
  * their history, but having that permission from the start would change the
  * install warning to reading history "on all your signed-in devices". So it's
  * optional, and behind a setting. Asking for it later doesn't show a prompt.
@@ -14,7 +15,8 @@ export const HISTORY_PERMISSION: Browser.permissions.Permissions = { permissions
 const SESSION_KEY = 'undo_stack';
 const MAX_ENTRIES = 20;
 
-interface ClosedTab {
+interface LostTab {
+  id: number;
   url: string;
   index: number;
   pinned: boolean;
@@ -28,8 +30,15 @@ interface ClosedTab {
 
 interface UndoEntry {
   id: string;
+  /** Where they were, and where they come back to */
   window_id: number;
-  tabs: ClosedTab[];
+  tabs: LostTab[];
+  /** Set when they were moved to a workspace, instead of closed */
+  moved?: {
+    guid: string;
+    /** The workspace was made for them, so it goes away too */
+    created: boolean;
+  };
 }
 
 /** Changes run one after another, so quick ones don't overwrite each other. */
@@ -73,22 +82,50 @@ async function restoreWithHistory(url: string) {
   }
 }
 
-async function reopen({ window_id: windowId, tabs }: UndoEntry) {
+async function openAgain(tab: LostTab, windowId: number, withHistory: boolean) {
+  const { url, index, pinned } = tab;
+  const restored = withHistory ? await restoreWithHistory(url) : null;
+  return restored
+    ?? (await browser.tabs.create({ windowId, url, index, pinned, active: false })).id!;
+}
+
+/** Finds a moved tab wherever it is now. Null if it isn't in the workspace anymore. */
+async function takeBack(tab: LostTab, windowId: number, guid: string, withHistory: boolean) {
+  const alive = await browser.tabs.get(tab.id).catch(() => null);
+  if (alive && alive.windowId !== windowId) return tab.id;
+
+  // The workspace could have been opened or closed in between
+  const workspaceWindow = registry.findWindow(guid);
+  if (workspaceWindow !== null) {
+    const inWorkspace = await browser.tabs.query({ windowId: workspaceWindow });
+    return inWorkspace.findLast((t) => t.url === tab.url)?.id ?? null;
+  }
+
+  if (!registry.hasSavedTab(guid, tab.url)) return null;
+  const id = await openAgain(tab, windowId, withHistory);
+  // Only once it's open here, so it can't be lost
+  await registry.removeSavedTab(guid, tab.url);
+  return id;
+}
+
+async function bringBack({ window_id: windowId, tabs, moved }: UndoEntry) {
+  await registry.ready();
   /** Groups that had to be created again: old id -> new id */
   const recreated = new Map<number, number>();
   const withHistory = await keepsHistory();
   const [active] = await browser.tabs.query({ windowId, active: true });
 
   // In order, so that every tab lands on its original index
-  for (const { url, index, pinned, group } of tabs) {
+  for (const tab of tabs) {
+    const { index, pinned, group } = tab;
     try {
-      let id = withHistory ? await restoreWithHistory(url) : null;
-      if (id === null) {
-        id = (await browser.tabs.create({ windowId, url, index, pinned, active: false })).id!;
-      } else {
-        await browser.tabs.update(id, { pinned });
-        await browser.tabs.move(id, { windowId, index });
-      }
+      const id = moved
+        ? await takeBack(tab, windowId, moved.guid, withHistory)
+        : await openAgain(tab, windowId, withHistory);
+      if (id === null) continue;
+      await browser.tabs.move(id, { windowId, index });
+      await browser.tabs.update(id, { pinned });
+      await browser.tabs.move(id, { index });
 
       if (group) {
         const groupId = recreated.get(group.id) ?? group.id;
@@ -107,16 +144,17 @@ async function reopen({ window_id: windowId, tabs }: UndoEntry) {
     }
   }
 
+  if (moved?.created) await registry.discardIfEmpty(moved.guid);
   // Restoring a session switches to it
-  if (withHistory && active?.id) await browser.tabs.update(active.id, { active: true });
+  if (active?.id) await browser.tabs.update(active.id, { active: true });
 }
 
 const undo = {
   /**
-   * Call it before closing the tabs, which must be in the same window.
-   * Returns what's needed to offer undoing it.
+   * What's needed to bring the tabs back. Call it before closing or moving them,
+   * and `record` after. They must be in the same window.
    */
-  async recordClosing(tabIds: number[]) {
+  async describe(tabIds: number[]): Promise<{ entry: UndoEntry; title: string } | null> {
     const results = await Promise.allSettled(tabIds.map((id) => browser.tabs.get(id)));
     const tabs = results
       .flatMap((r) => r.status === 'fulfilled' ? [r.value] : [])
@@ -131,6 +169,7 @@ const undo = {
       tabs: tabs.map((tab) => {
         const group = groups.find((g) => g.id === tab.groupId);
         return {
+          id: tab.id!,
           url: tab.url || tab.pendingUrl || '',
           index: tab.index,
           pinned: tab.pinned,
@@ -143,25 +182,21 @@ const undo = {
         };
       }),
     };
-
-    await change((stack) => {
+    return { entry, title: tabs[0].title ?? '' };
+  },
+  record(entry: UndoEntry) {
+    return change((stack) => {
       stack.push(entry);
       stack.splice(0, stack.length - MAX_ENTRIES);
     });
-    return {
-      undo_id: entry.id,
-      window_id: windowId,
-      title: tabs[0].title ?? '',
-      amount: tabs.length,
-    };
   },
-  /** Undoes a given closing, or the window's last one. Returns whether there was any. */
+  /** Undoes a given entry, or the window's last one. Returns whether there was any. */
   async run(windowId: number, id?: string) {
     const entry = await change((stack) => {
       const index = stack.findLastIndex((e) => e.window_id === windowId && (!id || e.id === id));
       return index === -1 ? null : stack.splice(index, 1)[0];
     });
-    if (entry) await reopen(entry);
+    if (entry) await bringBack(entry);
     return entry !== null;
   },
   /** Gives the permission back when the setting is turned off. */

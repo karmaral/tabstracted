@@ -33,6 +33,11 @@ export interface RegistryModule {
   createBlank(): Promise<number>;
   /** Adds to a workspace that isn't open. Returns whether it could be saved. */
   append(guid: GUID, items: WorkspaceItem[]): Promise<boolean>;
+  hasSavedTab(guid: GUID, url: string): boolean;
+  /** Removes the last one with that URL, from a workspace that isn't open. */
+  removeSavedTab(guid: GUID, url: string): Promise<void>;
+  /** Deletes a workspace and closes its window, if only our own page is left in it. */
+  discardIfEmpty(guid: GUID): Promise<void>;
   rename(guid: GUID, title: string): Promise<void>;
   /** The window a workspace is open in. */
   findWindow(guid: GUID): number | null;

@@ -264,23 +264,15 @@ export async function arrangeTabs(
   });
 }
 
-/** @param groupId Set when the tabs are a whole group */
-export async function moveToWorkspace(guid: string, ids: number[], groupId?: number) {
+/**
+ * @param guid Null for a new workspace
+ * @param groupId Set when the tabs are a whole group
+ */
+export async function moveToWorkspace(guid: string | null, ids: number[], groupId?: number) {
   await browser.runtime.sendMessage({
     action: 'hub.tab.move_to_workspace',
     payload: {
       workspace_id: guid,
-      tab_ids: ids,
-      group_id: groupId,
-      window_id: currentWindowId.value,
-    },
-  });
-}
-
-export async function moveToNewWorkspace(ids: number[], groupId?: number) {
-  await browser.runtime.sendMessage({
-    action: 'hub.tab.move_to_new_workspace',
-    payload: {
       tab_ids: ids,
       group_id: groupId,
     },

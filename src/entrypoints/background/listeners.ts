@@ -9,9 +9,19 @@ import tabstracted from './tabstracted';
 import { createHubTab } from '$libB/utils';
 
 async function closeTabs(ids: number[]) {
-  const closed = await undo.recordClosing(ids);
+  const closed = await undo.describe(ids);
   await browser.tabs.remove(ids);
-  if (closed) renderModule.showNow({ type: 'tabs_closed', ...closed });
+  if (!closed) return;
+
+  const { entry, title } = closed;
+  await undo.record(entry);
+  renderModule.showNow({
+    type: 'tabs_closed',
+    window_id: entry.window_id,
+    undo_id: entry.id,
+    title,
+    amount: entry.tabs.length,
+  });
 }
 
 async function onActionClicked() {
@@ -126,20 +136,14 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       break;
     case 'hub.tab.move_to_workspace': {
       await registry.ready();
-      const { workspace_id: guid, window_id: windowId } = payload;
-      const amount = await transfer.toWorkspace(guid, payload.tab_ids, payload.group_id);
-      const title = registry.list().find((w) => w.guid === guid)?.title;
-      if (amount && title) {
-        renderModule.showNow({ type: 'tabs_moved', window_id: windowId, title, amount });
-      }
+      const { workspace_id: guid, tab_ids: ids, group_id: groupId } = payload;
+      const notice = guid
+        ? await transfer.toWorkspace(guid, ids, groupId)
+        : await transfer.toNewWorkspace(ids, groupId);
+      if (notice) renderModule.showNow(notice);
       response = true;
       break;
     }
-    case 'hub.tab.move_to_new_workspace':
-      await registry.ready();
-      await transfer.toNewWorkspace(payload.tab_ids, payload.group_id);
-      response = true;
-      break;
     case 'hub.tab.move_to_window':
       tabsModule.moveToWindow(payload.tab_id, payload.window_id);
       break;

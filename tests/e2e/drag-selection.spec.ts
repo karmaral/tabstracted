@@ -141,3 +141,73 @@ test('keeps the tabs open if they could not be saved', async ({ app }) => {
   await expect(page.locator('.item[data-type="tab"] .tab-title'))
     .toHaveText([/a$/, /b$/, /Tabstracted/]);
 });
+
+test.describe('undoing a move', () => {
+  const START = '*a b Work[c d] e';
+  const setUp = async (app: App) => {
+    const win = await app.openWindow('a', 'b', 'c', 'd', 'e');
+    await app.update('a', { pinned: true });
+    await app.group(win, 'Work', 'c', 'd');
+    return { win, page: await app.openPage(win) };
+  };
+
+  test('from a closed workspace', async ({ app }) => {
+    await closedWorkspace(app, 'Alpha', 'x');
+    const { win, page } = await setUp(app);
+    await select(page, 'b', 'd');
+    await dragOver(page, row(page, 'b'), workspaceItem(page, 'Alpha'));
+    await page.mouse.up();
+    await expect.poll(() => app.saved()).toEqual({ Alpha: 'x b d' });
+    await expect.poll(() => app.strip(win)).toBe('*a Work[c] e');
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => app.strip(win)).toBe(START);
+    await expect.poll(() => app.saved()).toEqual({ Alpha: 'x' });
+  });
+
+  test('from an open one, with a whole group', async ({ app }) => {
+    const other = await app.openWindow('x');
+    await rename(await app.openPage(other), 'Alpha');
+    const { win, page } = await setUp(app);
+    const id = (await app.tab('c')).id;
+    await dragOver(page, group(page, 'Work'), workspaceItem(page, 'Alpha'));
+    await page.mouse.up();
+    await expect.poll(() => app.strip(other)).toBe('x Work[c d]');
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => app.strip(win)).toBe(START);
+    await expect.poll(() => app.saved()).toEqual({ Alpha: 'x' });
+    // Moved back, not opened again
+    expect((await app.tab('c')).id).toBe(id);
+  });
+
+  test('from a workspace that was closed in between', async ({ app }) => {
+    const other = await app.openWindow('x');
+    await rename(await app.openPage(other), 'Alpha');
+    const { win, page } = await setUp(app);
+    await dragOver(page, row(page, 'e'), workspaceItem(page, 'Alpha'));
+    await page.mouse.up();
+    await expect.poll(() => app.saved()).toEqual({ Alpha: 'x e' });
+    await app.run((windowId) => chrome.windows.remove(windowId), other);
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => app.strip(win)).toBe(START);
+    await expect.poll(() => app.saved()).toEqual({ Alpha: 'x' });
+  });
+
+  test('from a new workspace, which goes away', async ({ app }) => {
+    const { win, page } = await setUp(app);
+    const known = new Set(app.context.pages());
+    await select(page, 'b', 'e');
+    await dragOver(page, row(page, 'b'), page.locator('.new-workspace-slot'));
+    await page.mouse.up();
+    await app.newPage(known);
+    await expect.poll(() => app.saved()).toEqual({ 'Workspace 1': 'b e' });
+
+    await page.bringToFront();
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => app.strip(win)).toBe(START);
+    await expect.poll(() => app.saved()).toEqual({});
+    await expect(page.locator('.workspace-item')).toHaveCount(0);
+  });
+});

@@ -40,8 +40,8 @@ How much of a video was watched, on its tab. Nice to have, after the rest.
 
 ## Undo
 
-Only closing tabs can be undone. Next could be moving to a workspace, reordering,
-grouping and ungrouping, and deleting a workspace.
+Closing tabs and moving them to a workspace can be undone. Next could be
+reordering, grouping and ungrouping, and deleting a workspace.
 
 ## Workspaces
 

@@ -7,7 +7,6 @@
   import {
     arrangeTabs,
     groupTab,
-    moveToNewWorkspace,
     moveToWorkspace,
     reorderGroup,
     reorderTab,
@@ -92,11 +91,9 @@
     if (target?.type === 'workspace' || target?.type === 'new-workspace') {
       isGone = true;
       const groupId = isGroup ? id : undefined;
-      const guid = target.data.guid as string | undefined;
+      const guid = (target.data.guid as string | undefined) ?? null;
       selectedTabs.clear();
-      await persist(true, () => (
-        guid ? moveToWorkspace(guid, draggedIds, groupId) : moveToNewWorkspace(draggedIds, groupId)
-      ));
+      await persist(true, () => moveToWorkspace(guid, draggedIds, groupId));
       return;
     }
 

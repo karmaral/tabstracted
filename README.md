@@ -23,7 +23,7 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | --- | :---: | :---: |
 | Selection <br> (for batch operations) | ✔ | ✔ | 
 | Close         | ✔ | ✔ | 
-| Undo closing <br> (Ctrl+Z, optionally with history) | ✔ | ✔ |
+| Undo closing, or moving to a workspace <br> (Ctrl+Z, optionally with history) | ✔ | ✔ |
 | Move to window | ✔ | ✔ |
 | Move to workspace <br> (drag to the sidebar) | ✔ | ✔ |
 | Reorder       | ✔ | ✔ |
