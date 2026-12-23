@@ -29,6 +29,7 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | Suspend       | ✔ | ✔ |
 | Mute/Unmute   | ✔ | ✔ |
 | Copy link     | ✔ | - |
+| Preview on hover <br> (optional) | ✔ | - |
 | Drag select | - | |
 | Pin/Unpin | | |
 

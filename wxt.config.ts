@@ -20,6 +20,8 @@ export default defineConfig({
       default_title: 'Tabstracted',
     },
     default_locale: 'en',
+    // Requested when the user turns on tab previews
+    optional_host_permissions: ['<all_urls>'],
     permissions: [
       'storage',
       'unlimitedStorage',

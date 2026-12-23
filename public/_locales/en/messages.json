@@ -8,6 +8,15 @@
   "setting__hide_pinned_tabs": {
     "message": "Hide pinned tabs."
   },
+  "setting__show_previews": {
+    "message": "Preview tabs on hover. Needs access to all websites."
+  },
+  "setting__show_previews__caption": {
+    "message": "Keeps small images of the pages you visit, which can include sensitive information like email or banking. They're only stored on this computer, and incognito tabs are never captured."
+  },
+  "setting__previews_ignored_sites": {
+    "message": "Never capture these sites (one per line)"
+  },
   "setting__show_ids": {
     "message": "Show tab IDs and indexes."
   }

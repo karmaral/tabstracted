@@ -5,6 +5,7 @@
   import { renderListState } from './states.svelte';
   import { reorderTab, reorderGroup, groupTab, ungroupTab } from '$libF/middleware.svelte';
   import { TabItem, TabGroup } from '.';
+  import TabPreview from './TabPreview.svelte';
   import type { ComponentProps } from 'svelte';
   import { DragDropProvider, DragOverlay }  from '@dnd-kit/svelte';
   import { RestrictToWindow } from '@dnd-kit/dom/modifiers';
@@ -219,6 +220,8 @@
   </DragOverlay>
 
 </DragDropProvider>
+
+<TabPreview />
 
 <style>
   :global(.sortable-list) {

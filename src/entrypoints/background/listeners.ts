@@ -1,3 +1,4 @@
+import previews from './modules/previews';
 import registry from './modules/registry';
 import settingsModule from './modules/settings';
 import renderModule from './modules/render';
@@ -22,11 +23,13 @@ async function onTabUpdated(tabId: number, changeInfo: Browser.tabs.OnUpdatedInf
 
   // Windows are labelled after their active tab
   if (tab.active) {
+    if (changeInfo.status === 'complete') previews.scheduleCapture(tab.windowId);
     renderModule.updateWindowsRenderData();
   }
 }
 
-function onTabActivated(_activeInfo: { tabId: number; windowId: number }) {
+function onTabActivated(activeInfo: { tabId: number; windowId: number }) {
+  previews.scheduleCapture(activeInfo.windowId);
   renderModule.updateWindowsRenderData();
 }
 
@@ -50,6 +53,7 @@ function onTabAttached(tabId: number, attachInfo: Browser.tabs.OnAttachedInfo) {
 }
 
 function onTabRemoved(tabId: number, removeInfo: Browser.tabs.OnRemovedInfo) {
+  previews.schedulePrune();
   if (removeInfo.isWindowClosing) {
     registry.windowClosing(removeInfo.windowId);
     return;
@@ -233,6 +237,7 @@ export function addListeners() {
   };
 
   settingsModule.onChange = async () => {
+    previews.applySetting();
     renderModule.updateSettings();
     const windows = await browser.windows.getAll({ windowTypes: ['normal'] });
     windows.forEach((w) => renderModule.updateRenderData(w.id!));
@@ -260,6 +265,8 @@ export function addListeners() {
   browser.storage.onChanged.addListener(onStorageChanged);
 
   browser.runtime.onMessage.addListener(onMessage);
+
+  browser.permissions.onRemoved.addListener(() => previews.onPermissionRemoved());
 
   browser.action.onClicked.addListener(onActionClicked);
 }

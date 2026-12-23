@@ -1,6 +1,10 @@
 export interface UserSettings {
   display: {
     hide_pinned_tabs: boolean;
+    /** Needs access to all sites, see modules/previews.ts */
+    show_previews: boolean;
+    /** Sites that are never captured, one per line */
+    previews_ignored_sites: string;
   };
   notices: {
     ungroup_last_tab: boolean;

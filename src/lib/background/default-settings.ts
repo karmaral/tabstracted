@@ -3,6 +3,8 @@ import type { UserSettings } from '$types/background/settings';
 const userSettings: UserSettings = {
   display: {
     hide_pinned_tabs: true,
+    show_previews: false,
+    previews_ignored_sites: '',
   },
   // Not used yet
   notices: {
