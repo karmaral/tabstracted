@@ -27,7 +27,9 @@ export class App {
     if (!existsSync(BUILD)) throw new Error('Build the extension first: npm run build');
     if (granted) this.extension = this.copyWithPermissions();
 
-    this.server = createServer((req, res) => {
+    this.server = createServer(async (req, res) => {
+      // Paths starting with "slow" take a while to answer
+      if (req.url!.startsWith('/slow')) await this.wait(700);
       res.setHeader('content-type', 'text/html');
       res.end(`<title>Page ${req.url}</title><body style="background: teal">${req.url}`);
     });

@@ -1,6 +1,6 @@
 import type { GUID } from '$types/background/primitives';
 import type { Workspace, WorkspaceItem } from '$types/models';
-import type { Notice, WorkspaceCandidate } from '$types/render';
+import type { Notice, TabRenderData, WorkspaceCandidate } from '$types/render';
 
 /** Everything that depends on browser ids, so it only holds until a restart. */
 export interface RegistrySession {
@@ -12,6 +12,8 @@ export interface RegistrySession {
   candidates: Record<number, { guid: GUID; missing: number }[]>;
   /** Waiting for a page to show them */
   notices: Notice[];
+  /** Windows still being filled with their saved tabs, so they can't be synced yet */
+  opening: number[];
 }
 
 export interface RegistryModule {
@@ -25,6 +27,8 @@ export interface RegistryModule {
   ready(): Promise<void>;
   list(): Workspace[];
   getByWindow(windowId: number): Workspace | null;
+  /** Completes tabs that haven't loaded with what the workspace knows about them. */
+  fillInTabs(windowId: number, tabs: TabRenderData[]): TabRenderData[];
   getCandidates(windowId: number): WorkspaceCandidate[];
   /** The notices meant for a window's page. Each one is only given once. */
   takeNotices(windowId: number): Promise<Notice[]>;

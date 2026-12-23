@@ -148,7 +148,7 @@ const render: RenderModule = {
     const visibleTabs = settings.cache.display.hide_pinned_tabs
       ? serializedTabs.filter((t) => !t.attributes.pinned)
       : serializedTabs;
-    const tabs = render.tabList(visibleTabs);
+    const tabs = registry.fillInTabs(windowId, render.tabList(visibleTabs));
 
     const serializedGroups = render.serializeGroupData(browserGroups);
     const groups = render.groupList(serializedGroups, serializedTabs);

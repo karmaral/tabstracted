@@ -9,6 +9,8 @@ export interface UserSettings {
   behavior: {
     /** Needs the `sessions` permission, see modules/undo.ts */
     undo_keeps_history: boolean;
+    /** Open workspaces with their tabs suspended */
+    load_on_visit: boolean;
   };
   notices: {
     ungroup_last_tab: boolean;

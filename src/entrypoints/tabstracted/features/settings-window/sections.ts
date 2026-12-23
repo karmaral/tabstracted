@@ -43,6 +43,11 @@ const sections: Section[] = [
     title: browser.i18n.getMessage('settings__behavior'),
     entries: [
       {
+        key: 'load_on_visit',
+        label: browser.i18n.getMessage('setting__load_on_visit'),
+        caption: browser.i18n.getMessage('setting__load_on_visit__caption'),
+      },
+      {
         key: 'undo_keeps_history',
         label: browser.i18n.getMessage('setting__undo_keeps_history'),
         caption: browser.i18n.getMessage('setting__undo_keeps_history__caption'),

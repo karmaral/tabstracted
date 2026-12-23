@@ -30,6 +30,33 @@ A summary of the window's tabs. Where it goes in the UI is still to be decided.
 
 Closing or suspending what it finds would be the natural next step.
 
+## Search and filters
+
+- **Text search** over the titles and URLs of the window's tabs.
+- **Filter by site.** Offer the sites with several tabs open, with their amount
+  ("YouTube, 10"). Name them after the site, with its icon.
+- Selecting while filtered should only take the tabs that are shown, so "all the
+  YouTube tabs" can be grouped, closed or moved to a workspace in two clicks.
+- To decide: whether it can also look in other windows and in closed workspaces,
+  and what dragging does while some tabs are hidden.
+- Shares the grouping by site with the tab overview's duplicates.
+
+## Sync across devices
+
+Same workspaces on every computer.
+
+- **Start with `storage.sync`.** It goes through the user's browser account, with
+  no server or accounts of our own. Each extension gets about 100 KB in total,
+  8 KB per item and 512 items, and there's a limit to how often it can write.
+- That's roughly 500 tabs with their URL and title. Leave out icons and previews,
+  and store each workspace apart, split in parts if it's over 8 KB.
+- When it doesn't fit, keep the workspace on this computer only and say so.
+- Workspaces change with every tab, so write to it less often than locally.
+- **To decide:** what happens when two devices change the same workspace, above
+  all if it's open on both. Newest wins is the simplest, but it can lose tabs.
+- A server of our own (API, database, accounts, and a WebSocket to push changes)
+  is only worth it if this falls short.
+
 ## YouTube progress
 
 How much of a video was watched, on its tab. Nice to have, after the rest.
@@ -47,4 +74,5 @@ reordering, grouping and ungrouping, and deleting a workspace.
 
 - Open a workspace in the current window. What happens to the tabs already
   there, above all when the window isn't saved?
-- Open large workspaces without loading every tab at once.
+- Open tabs suspended without requesting their pages at all. Chrome needs each
+  page to answer first, unless we open a placeholder page of ours in their place.

@@ -8,6 +8,7 @@ const userSettings: UserSettings = {
   },
   behavior: {
     undo_keeps_history: false,
+    load_on_visit: false,
   },
   // Not used yet
   notices: {

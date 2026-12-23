@@ -20,6 +20,12 @@
   "setting__previews_ignored_sites": {
     "message": "Never capture these sites (one per line)"
   },
+  "setting__load_on_visit": {
+    "message": "When opening a workspace, only load tabs once you visit them."
+  },
+  "setting__load_on_visit__caption": {
+    "message": "Saves memory in large workspaces. Each page is still requested once, and suspended as soon as it answers."
+  },
   "setting__undo_keeps_history": {
     "message": "Keep a tab's back and forward history when undoing."
   },

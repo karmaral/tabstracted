@@ -41,6 +41,19 @@ Tab and group events call `scheduleSync(windowId)`, which rewrites the linked
 workspace once the events stop. When a window closes, its tabs are removed one
 by one: `windowClosing()` blocks syncing so that doesn't empty the workspace.
 
+## Opening
+
+[`restore.ts`](../src/entrypoints/background/modules/restore.ts) opens the saved
+tabs in order, a moment apart so the browser doesn't hang. The window isn't synced
+until it's done. If the background is stopped halfway, the window gets unlinked and matched
+again, so a half-opened window never replaces the saved tabs.
+
+With the `load_on_visit` setting they're opened suspended, by
+[`suspend-new.ts`](../src/entrypoints/background/modules/suspend-new.ts). Don't try
+to suspend a tab right after opening it: Chrome forgets its URL, and it stays blank
+even when it's visited. It has to wait until the page starts to arrive. Those tabs
+can lack a title or icon, which are then taken from the saved ones.
+
 ## Re-linking
 
 Runs once per browser start after tabs stop being created, and again for windows

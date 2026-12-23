@@ -5,6 +5,7 @@ import { NAME_WORKSPACE_HASH } from '$lib/utils';
 import { GUID } from '$libB/utils';
 import { isMeaningful, matchWindows, workspaceTabs } from './match';
 import { restoreItems } from './restore';
+import { hasRealTitle } from './suspend-new';
 
 /**
  * Saved workspaces, and which open window each one lives in.
@@ -23,12 +24,10 @@ const SYNC_DELAY = 300;
 const RELINK_DELAY = 1500;
 
 let workspaces: Record<string, Workspace> = {};
-let session: RegistrySession = { relinked: false, links: {}, candidates: {}, notices: [] };
+let session: RegistrySession = { relinked: false, links: {}, candidates: {}, notices: [], opening: [] };
 
 const syncTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const closingWindows = new Set<number>();
-/** Still being filled with their saved tabs, so they can't be synced yet. */
-const openingWindows = new Set<number>();
 const openingWorkspaces = new Set<string>();
 let relinkTimer: ReturnType<typeof setTimeout> | undefined;
 const windowsToRelink = new Set<number>();
@@ -44,6 +43,18 @@ async function load() {
   const saved = local[WORKSPACES_KEY] as { workspaces: typeof workspaces } | undefined;
   workspaces = saved?.workspaces ?? {};
   session = (stored[SESSION_KEY] as RegistrySession | undefined) ?? session;
+
+  // The background was stopped while it opened these. Their saved tabs didn't all
+  // make it, so syncing would lose the rest: unlink them, and match them again.
+  for (const windowId of session.opening) {
+    delete session.links[windowId];
+    windowsToRelink.add(windowId);
+  }
+  if (session.opening.length) {
+    session.opening = [];
+    await writeSession();
+    scheduleRelink();
+  }
 
   if (!session.relinked) scheduleRelink();
 }
@@ -144,12 +155,37 @@ async function readWindow(windowId: number): Promise<WorkspaceItem[] | null> {
   return items;
 }
 
+/**
+ * Suspended and loading tabs can lack their title and icon. Takes them from what
+ * was saved, so that opening a workspace doesn't make it lose them.
+ */
+function fillIn<T extends { url: string; title: string; favicon_url?: string }>(
+  tab: T,
+  known: SavedTab[],
+): T {
+  const hasTitle = hasRealTitle(tab.title, tab.url);
+  if (hasTitle && tab.favicon_url) return tab;
+  const saved = known.find((t) => t.url === tab.url);
+  if (!saved) return tab;
+  return {
+    ...tab,
+    title: hasTitle ? tab.title : saved.title || tab.title,
+    favicon_url: tab.favicon_url || saved.favicon_url,
+  };
+}
+
 /** Brings the linked workspace up to date with its window. */
 async function sync(windowId: number) {
-  const items = await readWindow(windowId);
+  const current = await readWindow(windowId);
   // Checked after reading: the window may have started closing meanwhile
   const workspace = workspaces[session.links[windowId]];
-  if (!items || !workspace || closingWindows.has(windowId) || openingWindows.has(windowId)) return;
+  if (!current || !workspace || closingWindows.has(windowId) || session.opening.includes(windowId)) return;
+  const known = workspaceTabs(workspace);
+  const items = current.map((item): WorkspaceItem => (
+    item.type === 'tab'
+      ? fillIn(item, known)
+      : { ...item, tabs: item.tabs.map((t) => fillIn(t, known)) }
+  ));
   if (!saveFailed && JSON.stringify(items) === JSON.stringify(workspace.items)) return;
 
   workspace.items = items;
@@ -245,6 +281,12 @@ const registry: RegistryModule = {
   },
   getByWindow(windowId) {
     return workspaces[session.links[windowId]] ?? null;
+  },
+  fillInTabs(windowId, tabs) {
+    const workspace = registry.getByWindow(windowId);
+    if (!workspace) return tabs;
+    const known = workspaceTabs(workspace);
+    return tabs.map((tab) => fillIn(tab, known));
   },
   getCandidates(windowId) {
     const linked = new Set(Object.values(session.links));
@@ -346,16 +388,17 @@ const registry: RegistryModule = {
     try {
       const win = await browser.windows.create({ focused: true });
       windowId = win!.id!;
-      openingWindows.add(windowId);
+      session.opening.push(windowId);
       link(windowId, guid);
       await writeSession();
 
       const opened = await restoreItems(windowId, workspace.items);
       // The empty tab every new window comes with
-      if (opened) await browser.tabs.remove(win!.tabs![0].id!);
+      if (opened) await browser.tabs.remove(win!.tabs![0].id!).catch(() => void 0);
     } finally {
       openingWorkspaces.delete(guid);
-      if (windowId !== undefined) openingWindows.delete(windowId);
+      session.opening = session.opening.filter((id) => id !== windowId);
+      await writeSession();
     }
     registry.onChange([windowId]);
     registry.scheduleSync(windowId);

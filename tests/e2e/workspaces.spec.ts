@@ -1,4 +1,4 @@
-import { expect, pick, rename, test } from './fixtures';
+import { expect, pick, rename, setSetting, test, type App } from './fixtures';
 
 test('saves a window and follows its changes', async ({ app }) => {
   const win = await app.openWindow('a', 'b', 'c');
@@ -130,4 +130,109 @@ test('warns when saving fails, and recovers', async ({ app }) => {
   await app.addTab(win, 'c');
   await expect.poll(() => app.saved()).toEqual({ Alpha: 'a b c' });
   await expect(error).toHaveCount(0);
+});
+
+test.describe('opening a large workspace', () => {
+  // Long enough to interrupt it
+  const PATHS = Array.from({ length: 15 }, (_, i) => `slow${i}`);
+  const ALL = PATHS.join(' ');
+
+  /** Saves and closes it, and returns a page to open it from. */
+  async function setUp(app: App) {
+    const win = await app.openWindow(...PATHS);
+    await rename(await app.openPage(win), 'Alpha');
+    await expect.poll(() => app.saved()).toEqual({ Alpha: ALL });
+    const page = await app.openPage(await app.openWindow('z'));
+    await app.run((id) => chrome.windows.remove(id), win);
+    await expect(page.locator('.workspace-item')).toHaveText(/15 tabs\s*$/);
+    const open = async () => {
+      await page.locator('.workspace-item').getByRole('button').click();
+      await pick(page, 'Open (new window)');
+    };
+    const isOpen = (path: string) => expect.poll(async () => Boolean(
+      await app.run(async (url) => (await chrome.tabs.query({})).find((t) => (
+        t.url === url || t.pendingUrl === url
+      )), app.url(path)),
+    ), { intervals: [50] }).toBe(true);
+    return { page, open, isOpen };
+  }
+  const opened = async (app: App) => {
+    const tab = await app.tab(PATHS[0]);
+    return tab && app.strip(tab.windowId);
+  };
+
+  test('can be interrupted by closing a tab, or the window', async ({ app }) => {
+    const { open, isOpen } = await setUp(app);
+    const close = (path: string, what: 'tab' | 'window') => app.run(async ({ url, what }) => {
+      const tab = (await chrome.tabs.query({})).find((t) => t.url === url || t.pendingUrl === url)!;
+      if (what === 'tab') await chrome.tabs.remove(tab.id!);
+      else await chrome.windows.remove(tab.windowId);
+    }, { url: app.url(path), what });
+
+    await open();
+    await isOpen(PATHS[3]);
+    await close(PATHS[0], 'window');
+    await app.wait(2500);
+    expect(await app.saved()).toEqual({ Alpha: ALL });
+
+    await open();
+    await isOpen(PATHS[3]);
+    await close(PATHS[1], 'tab');
+    const rest = PATHS.filter((p) => p !== PATHS[1]).join(' ');
+    await expect.poll(() => opened(app), { timeout: 15_000 }).toBe(rest);
+    await expect.poll(() => app.saved()).toEqual({ Alpha: rest });
+  });
+
+  test('keeps the saved tabs if it stops halfway', async ({ app }) => {
+    const { page, open, isOpen } = await setUp(app);
+    await open();
+    await isOpen(PATHS[3]);
+    const cdp = await app.context.newCDPSession(page);
+    await cdp.send('ServiceWorker.enable');
+    await cdp.send('ServiceWorker.stopAllWorkers');
+
+    // Any change wakes the background up, and would sync the window
+    const amount = () => page.evaluate(async () => (await chrome.tabs.query({})).length);
+    expect(await amount()).toBeLessThan(PATHS.length);
+    await page.evaluate(async (url) => {
+      const tab = (await chrome.tabs.query({})).find((t) => t.url === url || t.pendingUrl === url)!;
+      await chrome.tabs.create({ windowId: tab.windowId, url: `${url}?extra` });
+    }, app.url(PATHS[0]));
+    await page.waitForTimeout(4000);
+    expect(await page.evaluate(async () => {
+      const { workspaces } = await chrome.storage.local.get('workspaces') as any;
+      return Object.values<any>(workspaces.workspaces)[0].items.length;
+    })).toBe(PATHS.length);
+  });
+});
+
+test('opens tabs suspended, and loads them when visited', async ({ app }) => {
+  const paths = ['a', 'b', 'slow1', 'c', 'slow2'];
+  const win = await app.openWindow(...paths);
+  await app.update('b', { pinned: true });
+  await app.group(win, 'Work', 'slow1', 'c');
+  await rename(await app.openPage(win), 'Alpha');
+  const layout = '*b a Work[slow1 c] slow2';
+  await expect.poll(() => app.saved()).toEqual({ Alpha: layout });
+  const page = await app.openPage(await app.openWindow('z'));
+  await app.run((id) => chrome.windows.remove(id), win);
+
+  await setSetting(page, 'only load tabs once you visit', true);
+  await page.locator('.workspace-item').getByRole('button').click();
+  await pick(page, 'Open (new window)');
+  // The first one is on screen, so it does load
+  const suspended = () => app.run(async (urls) => (await chrome.tabs.query({}))
+    .filter((t) => urls.includes(t.url!)).map((t) => t.discarded), paths.map((p) => app.url(p)));
+  await expect.poll(suspended).toEqual([false, true, true, true, true]);
+  const { windowId } = await app.tab('b');
+  expect(await app.strip(windowId)).toBe(layout);
+  await expect.poll(() => app.saved()).toEqual({ Alpha: layout });
+
+  // They must not be left blank
+  await app.update('slow1', { active: true });
+  await expect.poll(async () => {
+    const { discarded, status, title } = await app.tab('slow1');
+    return { discarded, status, title };
+  }).toEqual({ discarded: false, status: 'complete', title: 'Page /slow1' });
+  expect((await app.tab('slow2')).discarded).toBe(true);
 });
