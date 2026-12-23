@@ -34,5 +34,4 @@ Closing or suspending what it finds would be the natural next step.
 
 - Open a workspace in the current window. What happens to the tabs already
   there, above all when the window isn't saved?
-- New blank workspace (the sidebar's + button).
 - Open large workspaces without loading every tab at once.

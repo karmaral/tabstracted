@@ -1,3 +1,6 @@
+/** Opens the page with the workspace's name ready to be edited. */
+export const NAME_WORKSPACE_HASH = '#name';
+
 export function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

@@ -13,6 +13,7 @@ This project is undergoing a significant rewrite as I migrate to the more robust
 | --- | :---: |
 | Display current window's tabs | ✔ |
 | Save current window as Workspace | ✔ |
+| New blank workspace | ✔ |
 | Open workspace <br> (new window) | ✔ |
 | Switch to, close, rename, delete | ✔ |
 | Auto-detect open Workspaces  | ✔ |

@@ -1,6 +1,7 @@
 import type { RegistryModule, RegistrySession } from '$types/background/registry';
 import type { SavedGroup, SavedTab, Workspace, WorkspaceItem } from '$types/models';
 import type { Notice } from '$types/render';
+import { NAME_WORKSPACE_HASH } from '$lib/utils';
 import { GUID } from '$libB/utils';
 import { isMeaningful, matchWindows } from './match';
 import { restoreItems } from './restore';
@@ -153,6 +154,27 @@ async function sync(windowId: number) {
   registry.onChange([]);
 }
 
+function add(title: string | undefined, items: WorkspaceItem[]) {
+  const now = Date.now();
+  const guid = GUID();
+  workspaces[guid] = {
+    guid,
+    title: title?.trim() || defaultTitle(),
+    created_at: now,
+    updated_at: now,
+    items,
+  };
+  return guid;
+}
+
+/** "Workspace N", with the first number that isn't taken. */
+function defaultTitle() {
+  const taken = new Set(Object.values(workspaces).map((w) => w.title));
+  let n = 1;
+  while (taken.has(`Workspace ${n}`)) n++;
+  return `Workspace ${n}`;
+}
+
 function link(windowId: number, guid: string) {
   session.links[windowId] = guid;
   delete session.candidates[windowId];
@@ -241,16 +263,17 @@ const registry: RegistryModule = {
     // Checked again after reading, in case of a double click
     if (!items || session.links[windowId]) return;
 
-    const now = Date.now();
-    const guid = GUID();
-    workspaces[guid] = {
-      guid,
-      title: title?.trim() || `Workspace ${Object.keys(workspaces).length + 1}`,
-      created_at: now,
-      updated_at: now,
-      items,
-    };
-    link(windowId, guid);
+    link(windowId, add(title, items));
+    await Promise.all([writeWorkspaces(), writeSession()]);
+    registry.onChange([windowId]);
+  },
+  async createBlank() {
+    // Our page is there so the workspace can be named right away
+    const url = `${browser.runtime.getURL('/tabstracted.html')}${NAME_WORKSPACE_HASH}`;
+    const win = await browser.windows.create({ url, focused: true });
+    const windowId = win!.id!;
+
+    link(windowId, add(undefined, []));
     await Promise.all([writeWorkspaces(), writeSession()]);
     registry.onChange([windowId]);
   },

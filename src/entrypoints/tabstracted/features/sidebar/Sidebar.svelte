@@ -28,6 +28,8 @@
       <button
         class="new-workspace-btn btn"
         onclick={handleNewWorkspace}
+        aria-label="New workspace"
+        title="New workspace"
       >
         <Icon src={Plus} size="1em" stroke-width={2} />
       </button>

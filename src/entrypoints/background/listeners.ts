@@ -182,6 +182,9 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       response = true;
       break;
     case 'hub.workspace.new_blank':
+      await registry.ready();
+      await registry.createBlank();
+      response = true;
       break;
     case 'hub.workspace.open':
       break;

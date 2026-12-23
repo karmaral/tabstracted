@@ -73,3 +73,5 @@ handle it in [`notices.ts`](../src/lib/frontend/notices.ts).
 - Two workspaces with the same tabs always ask.
 - A saved tab whose URL extensions aren't allowed to open is skipped when
   opening the workspace, and then dropped by the next sync.
+- An empty workspace has no URLs to match, so its window comes back unsaved after
+  a restart. The workspace itself stays in the list.

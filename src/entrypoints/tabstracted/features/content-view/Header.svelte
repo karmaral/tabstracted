@@ -1,10 +1,20 @@
 <script lang="ts">
   import { currentWorkspace } from '$states';
+  import { NAME_WORKSPACE_HASH } from '$lib/utils';
   import { EditableTitle } from '$features/ui';
   import { renameWorkspace, saveNewWorkspace } from '$libF/middleware.svelte';
 
   let title = $derived(currentWorkspace.value.title);
   let guid = $derived(currentWorkspace.value.guid);
+
+  let titleRef: ReturnType<typeof EditableTitle> | undefined = $state();
+
+  $effect(() => {
+    if (!guid || !titleRef || location.hash !== NAME_WORKSPACE_HASH) return;
+    // Only once, not on every reload
+    history.replaceState(null, '', location.pathname);
+    titleRef.edit();
+  });
 
   function handleRename(newVal: string) {
     if (guid) {
@@ -23,6 +33,7 @@
       tag="h1"
       classList={['workspace-title']}
       renameAction={handleRename}
+      bind:this={titleRef}
     />
     {#if !guid}
       <button class="save-btn btn" onclick={() => saveNewWorkspace()}>Save workspace</button>
