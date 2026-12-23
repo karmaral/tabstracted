@@ -5,11 +5,10 @@
   import { Item } from '$features/content-view';
   import { EditableTitle, Checkbox } from '$features/ui';
   import { batchCloseTabs, batchMoveToWindow, collapseGroup, batchUngroupTabs, batchMuteTabs, renameGroup } from '$libF/middleware.svelte';
-  import { allWindows, menuState, selectedTabs } from '$states';
-  // import { getDiff, refreshList } from './tab-list-utils';
+  import { allWindows, menuState, selectedTabs, userSettings } from '$states';
 
   import tabGroupOptions, { fallbackGroupTitle } from './tab-group-options';
-  import { TabItem, contextKey } from '.';
+  import { TabItem } from '.';
   import { Icon } from '@steeze-ui/svelte-icon';
   import Droppable from '$features/ui/sortable/Droppable.svelte';
   import { nestedListCollision } from '$features/ui/sortable';
@@ -215,7 +214,9 @@
     {@const tabsAmountLabel = `${tabs_amount} tab${tabs_amount > 1 ? 's' : ''}` }
     <div class="header-content">
       <Checkbox {selected} {partialSelection} onSelect={handleSelect} />
-      <span style="font-family: monospace; opacity: .8; font-size: 12px;">{JSON.stringify(data.index_span)}</span>
+      {#if userSettings.value.debug.show_ids}
+        <span class="debug-label pointer-target">{JSON.stringify(data.index_span)}</span>
+      {/if}
       <EditableTitle {title}
         classList={['tab-group-title']}
         renameAction={(newTitle) => renameGroup(id, newTitle)}

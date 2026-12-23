@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { currentWorkspace, programState, storageLoaded } from '$states';
+  import { currentWorkspace, storageLoaded } from '$states';
   import { Icon } from '@steeze-ui/svelte-icon';
-  import { Cog6Tooth, Plus } from '@steeze-ui/heroicons';
+  import { Plus } from '@steeze-ui/heroicons';
   import { SidebarList } from '.';
   import { LoadingWidget } from '$features/ui';
   import { newBlankWorkspace } from '$libF/middleware.svelte';
@@ -9,23 +9,20 @@
 
 
   const tabStats = $derived.by(() => {
-    const tabs = currentWorkspace.value?.tabs; 
-    return `${tabs?.length} tabs`; // windows not implemented yet
+    const { tabs, hidden_tabs } = currentWorkspace.value;
+    const label = `${(tabs?.length ?? 0) + (hidden_tabs ?? 0)} tabs`; // windows not implemented yet
+    return hidden_tabs ? `${label} (${hidden_tabs} pinned, hidden)` : label;
   });
 
   function handleNewWorkspace() {
     newBlankWorkspace();
   }
-
-  // function handleSettingsClicked() {
-  //   programState.settingsOpen = !programState.settingsOpen;
-  // }
 </script>
 
 <aside class="sidebar">
   <div class="logo">Tabstracted</div>
   <div class="tab-stats">{tabStats}</div>
-  {#if storageLoaded}
+  {#if storageLoaded.value}
     <SidebarList />
     <div class="workspace-actions">
       <button

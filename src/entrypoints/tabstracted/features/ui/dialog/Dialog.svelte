@@ -8,7 +8,7 @@
   type Props = Dialog.RootProps & {
     trigger: Snippet;
     title: Snippet;
-    description: Snippet;
+    description?: Snippet;
     contentProps?: WithoutChild<Dialog.ContentProps>;
     className?: ClassValue;
   };
@@ -35,9 +35,11 @@
       <Dialog.Title>
         {@render title()}
       </Dialog.Title>
-      <Dialog.Description>
-        {@render description()}
-      </Dialog.Description>
+      {#if description}
+        <Dialog.Description>
+          {@render description()}
+        </Dialog.Description>
+      {/if}
       {@render children?.()}
       <Dialog.Close class="btn">
         <Icon src={XMark} size="2.5em"/>

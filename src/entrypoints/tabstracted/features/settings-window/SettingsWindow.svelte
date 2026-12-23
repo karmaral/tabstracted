@@ -1,31 +1,19 @@
 <script lang="ts">
-  import { programState } from "$lib/frontend/states.svelte";
-  import { Cog6Tooth, XMark } from "@steeze-ui/heroicons";
-  import { Icon } from "@steeze-ui/svelte-icon";
+  import { programState, userSettings } from '$states';
+  import { updateUserSettings } from '$libF/middleware.svelte';
+  import { Cog6Tooth } from '@steeze-ui/heroicons';
+  import { Icon } from '@steeze-ui/svelte-icon';
   import { Dialog } from '$features/ui/dialog';
-  // let ref: HTMLDialogElement = $state(document.createElement('dialog'));
+  import sections from './sections';
+  import { createTestTabs } from './debug';
 
-  // function close() {
-  //   ref.close();
-  // }
-
-  // $effect(() => {
-  //   if (programState.settingsOpen) {
-  //     ref.showModal();
-  //   }
-  // });
-
-  onMount(() => {
-    // ref.addEventListener('close', () => {
-    //   programState.settingsOpen = false;
-    // });
-  });
-
+  function getValue(group: string, key: string) {
+    const settings = userSettings.value as unknown as Record<string, Record<string, boolean>>;
+    return settings[group][key];
+  }
 </script>
 
-<Dialog 
-  open={programState.settingsOpen}
->
+<Dialog bind:open={programState.settingsOpen}>
   {#snippet trigger()}
     <Icon src={Cog6Tooth} size="1.25em" />
     Settings
@@ -33,55 +21,52 @@
   {#snippet title()}
     Settings
   {/snippet}
-  {#snippet description()}
-    Description
-  {/snippet}
+
+  {#each sections as { group, title, entries } (group)}
+    <section>
+      <h2>{title}</h2>
+      {#each entries as { key, label } (key)}
+        <label>
+          <input
+            type="checkbox"
+            checked={getValue(group, key)}
+            onchange={(ev) => updateUserSettings(group, key, ev.currentTarget.checked)}
+          />
+          {label}
+        </label>
+      {/each}
+      {#if group === 'debug'}
+        <button class="btn" onclick={createTestTabs}>Create test tabs</button>
+      {/if}
+    </section>
+  {/each}
 </Dialog>
 
-<!-- <dialog 
-  class="settings-dialog"
-  bind:this={ref}
->
-  <header>
-    <h2 class="settings-title">Settings</h2>
-    <div class="header-actions">
-      <button 
-        class="btn"
-        onclick={close}
-      >
-        <Icon src={XMark} size="2.5em"/>
-      </button>
-    </div>
-  </header>
-  <aside></aside>
-  <section></section>
-  <footer></footer>
-</dialog> -->
-
 <style>
-  .settings-dialog {
-    min-width: 100ch;
-    min-height: 60ch;
-    border-radius: .25rem;
-    border: 1px solid hsl(0 0% 0% / .5);
-    box-shadow: 0 1.5em 2em -1em hsl(0 0% 0% / .25);
-  }
-  header {
+  section {
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .75rem;
+    margin-top: 1.5rem;
   }
-  .header-actions {
-    margin-left: auto;
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
   }
-  .header-actions .btn {
-    border: unset;
-    background-color: unset;
-    padding: .5rem;
+  label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    cursor: pointer;
   }
-  .settings-title {
-    margin: unset;
-    font-size: 1.5rem;
-    align-self: center;
+  input {
+    margin: 0;
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--theme-color-accent);
   }
-
-
+  .btn {
+    padding: .5em 1em;
+  }
 </style>

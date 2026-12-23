@@ -3,7 +3,7 @@ import registry from './modules/registry';
 
 const tabstracted = {
   async init() {
-    await settingsModule.init();
+    await settingsModule.ready();
     await registry.ready();
   },
 }

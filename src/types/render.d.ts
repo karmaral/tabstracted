@@ -61,6 +61,8 @@ export interface WorkspaceRenderData {
   guid: string | null;
   title: string;
   tabs: TabRenderData[];
+  /** Pinned tabs left out of `tabs` because of the user's settings */
+  hidden_tabs: number;
   groups: GroupRenderData[];
 }
 export interface RenderData {
@@ -79,6 +81,7 @@ export interface RenderModule {
   groupList(groups: Group[], tabs: Tab[]): GroupRenderData[];
   createRenderData(windowId: number): Promise<RenderData>;
   updateRenderData(windowId: number): Promise<void>
+  updateSettings(): Promise<void>;
   updateWorkspaceList(): Promise<void>;
   announceNotices(): Promise<void>;
   announceSaveRecovered(): Promise<void>;

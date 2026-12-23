@@ -25,12 +25,6 @@ export default defineConfig({
       'unlimitedStorage',
       'tabs',
       'tabGroups',
-      'activeTab',
-      'scripting',
-    ],
-    host_permissions: [
-      'http://*/*',
-      'https://*/*',
     ],
   },
 });

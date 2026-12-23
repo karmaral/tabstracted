@@ -13,7 +13,7 @@ const tabs: TabsModule = {
       });
       if (!rest.length) return;
 
-      winId = newWindow.id!;
+      winId = newWindow!.id!;
       ids = rest;
     }
 

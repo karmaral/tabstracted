@@ -1,4 +1,5 @@
 import registry from './modules/registry';
+import settingsModule from './modules/settings';
 import renderModule from './modules/render';
 import tabsModule from './modules/tabs';
 import tabstracted from './tabstracted';
@@ -12,7 +13,7 @@ async function onActionClicked() {
   }
 }
 
-async function onTabUpdated(tabId: number, changeInfo: Browser.tabs.TabChangeInfo, tab: Browser.tabs.Tab) {
+async function onTabUpdated(tabId: number, changeInfo: Browser.tabs.OnUpdatedInfo, tab: Browser.tabs.Tab) {
   if (changeInfo.status === 'loading') return;
 
   registry.scheduleSync(tab.windowId);
@@ -33,22 +34,22 @@ function onTabCreated(tab: Browser.tabs.Tab) {
   registry.tabOpened(tab.windowId);
 }
 
-function onTabMoved(tabId: number, moveInfo: Browser.tabs.TabMoveInfo) {
+function onTabMoved(tabId: number, moveInfo: Browser.tabs.OnMovedInfo) {
   registry.scheduleSync(moveInfo.windowId);
   renderModule.updateRenderData(moveInfo.windowId);
 }
 
-function onTabDetached(tabId: number, detachInfo: Browser.tabs.TabDetachInfo) {
+function onTabDetached(tabId: number, detachInfo: Browser.tabs.OnDetachedInfo) {
   registry.scheduleSync(detachInfo.oldWindowId);
   renderModule.updateRenderData(detachInfo.oldWindowId);
 }
 
-function onTabAttached(tabId: number, attachInfo: Browser.tabs.TabAttachInfo) {
+function onTabAttached(tabId: number, attachInfo: Browser.tabs.OnAttachedInfo) {
   registry.scheduleSync(attachInfo.newWindowId);
   renderModule.updateRenderData(attachInfo.newWindowId);
 }
 
-function onTabRemoved(tabId: number, removeInfo: Browser.tabs.TabRemoveInfo) {
+function onTabRemoved(tabId: number, removeInfo: Browser.tabs.OnRemovedInfo) {
   if (removeInfo.isWindowClosing) {
     registry.windowClosing(removeInfo.windowId);
     return;
@@ -86,7 +87,6 @@ async function onStorageChanged(
 
 async function onMessage(message: any, sender: Browser.runtime.MessageSender, sendResponse: (response?: any) => void) {
   let response: unknown;
-  console.log([message.action, message.payload]);
   const { payload, action } = message;
   switch (action) {
     case 'hub.tab.close':
@@ -100,7 +100,6 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       browser.tabs.update(payload.tab_id, { active: true });
       break;
     case 'hub.tab.reorder':
-      console.log(message);
       await browser.tabs.move(payload.tab_id, { index: payload.new_pos });
       response = true;
       break;
@@ -161,6 +160,7 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       break;
     case 'hub.storage.request_init':
       await tabstracted.init();
+      renderModule.updateSettings();
       renderModule.updateRenderData(payload.window_id);
       renderModule.updateWindowsRenderData();
       renderModule.sendNotices(payload.window_id);
@@ -210,9 +210,10 @@ async function onMessage(message: any, sender: Browser.runtime.MessageSender, se
       await registry.rename(payload.workspace_id, payload.title);
       response = true;
       break;
-    case 'settings.get':
-      break;
     case 'settings.update':
+      await settingsModule.ready();
+      await settingsModule.update(payload.category, payload.key, payload.value);
+      response = true;
       break;
     default:
       break;
@@ -226,6 +227,12 @@ export function addListeners() {
   registry.onChange = (windowIds) => {
     renderModule.updateWorkspaceList();
     windowIds.forEach((id) => renderModule.updateRenderData(id));
+  };
+
+  settingsModule.onChange = async () => {
+    renderModule.updateSettings();
+    const windows = await browser.windows.getAll({ windowTypes: ['normal'] });
+    windows.forEach((w) => renderModule.updateRenderData(w.id!));
   };
 
   registry.onNotice = () => renderModule.announceNotices();

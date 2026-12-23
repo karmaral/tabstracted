@@ -63,8 +63,6 @@ const render: RenderModule = {
     return result;
   },
   tabList(tabs) {
-    const currentSettings = settings.cache;
-    const hidePinned: boolean = currentSettings?.display?.hide_pinned_tabs.value;
     const tabList = [] as TabRenderData[];
 
     for (const tab of tabs) {
@@ -106,7 +104,6 @@ const render: RenderModule = {
     return result;
   },
   groupList(groups, tabs) {
-    const currentSettings = settings.cache;
     // TODO setting: mirror group collapsed state in UI
     const mirrorCollapsed: boolean = false;
 
@@ -141,14 +138,17 @@ const render: RenderModule = {
     return groupList;
   },
   async createRenderData(windowId) {
-    await registry.ready();
+    await Promise.all([registry.ready(), settings.ready()]);
     const workspace = registry.getByWindow(windowId);
 
     const browserTabs = await browser.tabs.query({ windowId });
     const browserGroups = await browser.tabGroups.query({ windowId });
 
     const serializedTabs = render.serializeTabData(browserTabs);
-    const tabs = render.tabList(serializedTabs);
+    const visibleTabs = settings.cache.display.hide_pinned_tabs
+      ? serializedTabs.filter((t) => !t.attributes.pinned)
+      : serializedTabs;
+    const tabs = render.tabList(visibleTabs);
 
     const serializedGroups = render.serializeGroupData(browserGroups);
     const groups = render.groupList(serializedGroups, serializedTabs);
@@ -157,6 +157,7 @@ const render: RenderModule = {
       guid: workspace?.guid ?? null,
       title: workspace?.title ?? 'Unsaved Workspace', // TODO: i18n this string
       tabs,
+      hidden_tabs: serializedTabs.length - visibleTabs.length,
       groups,
     };
 
@@ -194,6 +195,13 @@ const render: RenderModule = {
       }
     }
     await send(updateData);
+  },
+  async updateSettings() {
+    await settings.ready();
+    await send({
+      action: 'update:settings',
+      payload: { data: settings.cache },
+    });
   },
   async updateWorkspaceList() {
     await registry.ready();

@@ -1,5 +1,14 @@
 {
+  "settings__display": {
+    "message": "Display"
+  },
+  "settings__debug": {
+    "message": "Debug"
+  },
   "setting__hide_pinned_tabs": {
     "message": "Hide pinned tabs."
+  },
+  "setting__show_ids": {
+    "message": "Show tab IDs and indexes."
   }
 }

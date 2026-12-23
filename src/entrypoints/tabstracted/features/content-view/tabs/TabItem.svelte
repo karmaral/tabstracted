@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { TabRenderData } from '$types/render';
   import type { MenuOption } from '$types';
-  import { selectedTabs, allWindows, currentWorkspace, menuState } from '$states';
+  import { selectedTabs, allWindows, currentWorkspace, menuState, userSettings } from '$states';
   import { closeTab, switchToTab, moveToWindow, suspendTab, muteTab, groupTab } from '$libF/middleware.svelte';
   import { ellipsis } from '$libF/utils';
   import { Item } from '$features/content-view';
@@ -233,7 +233,9 @@
 >
   <Checkbox {selected} onSelect={handleSelect} draggable={true} />
   <img class="tab-icon" src={src || fallbackSrcSVG} alt="">
-  <span style="font-family: monospace; opacity: .8; font-size: 12px;">[{data.index}]</span>
+  {#if userSettings.value.debug.show_ids}
+    <span class="debug-label pointer-target">[{data.index}]</span>
+  {/if}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div 
     class="tab-title tab-switch-to ui-btn"

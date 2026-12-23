@@ -221,9 +221,6 @@
 </DragDropProvider>
 
 <style>
-  .root {
-    padding-block: 1rem;
-  }
   :global(.sortable-list) {
     display: flex;
     flex-direction: column;

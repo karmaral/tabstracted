@@ -1,4 +1,6 @@
 import { SvelteSet } from 'svelte/reactivity';
+import type { UserSettings } from '$types/background/settings';
+import defaultSettings from '$libB/default-settings';
 import type { ProgramState, ContentView, MenuState, WaitingModeEnum } from '$types';
 import type { RenderData, WindowRenderData, WorkspaceListRenderData, WorkspaceRenderData } from '$types/render';
 
@@ -10,6 +12,8 @@ const defaultProgramState: ProgramState = {
   settingsOpen: false,
 };
 export const programState = $state(defaultProgramState);
+
+export const userSettings: { value: UserSettings } = $state({ value: defaultSettings });
 
 const defaultMenuState: MenuState = {
   owner: document.createElement('div'),
@@ -106,6 +110,3 @@ function createIdList<T>(initial: T[]): IdList<T> {
   }
 }
 export const selectedTabs = createIdList<number>([]);
-
-
-export const debugDnDState = $state({active: '', over: ''});

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { menuState } from '$states';
+  import { menuState, userSettings } from '$states';
   import type { MenuOption, ActionOption } from '$types';
   import ItemActions from './ItemActions.svelte';
   import type { Snippet } from 'svelte';
@@ -120,7 +120,6 @@
   }
 
   function handleContextMenu(ev: MouseEvent) {
-    console.log({itemActionsRef: itemActionsRef?.getRef(), currentTarget: ev.currentTarget, target: ev.target});
     if (!itemActionsRef) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -144,7 +143,9 @@
     oncontextmenu={handleContextMenu}
     onclick={handleClick}
   >
-  <span class="id-label">{id}</span>
+    {#if userSettings.value.debug.show_ids}
+      <span class="debug-label pointer-target">{id}</span>
+    {/if}
     <!-- <button 
       class="background-action pointer-target"
       type="button"
@@ -300,6 +301,11 @@
 
   :global(.item .action-btn) {
     padding: .125rem;
+  }
+  :global(.debug-label) {
+    font-family: monospace;
+    font-size: 12px;
+    opacity: .8;
   }
   .item.invisible {
     visibility: hidden;

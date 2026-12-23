@@ -5,6 +5,8 @@ import {
   currentWindowId,
   allWindows,
   renderData,
+  selectedTabs,
+  userSettings,
   waitingMode,
   storageLoaded,
 } from '$states';
@@ -38,6 +40,11 @@ function handleRenderMessage(
 			break;
     case 'update:workspace_list':
       renderData.workspace_list = message.payload.data;
+      break;
+    case 'update:settings':
+      userSettings.value = message.payload.data;
+      // It could include tabs that are now hidden
+      selectedTabs.clear();
       break;
     case 'update:notices_available':
       requestNotices();
@@ -353,37 +360,15 @@ export function switchToWorkspace(id: string): void {
 }
 
 /* MISC */
-export function requestLogCache() {
-	browser.runtime.sendMessage({
-		action: 'request.logCache'
-	});
-}
-
-export function requestClearRegistry() {
-	browser.runtime.sendMessage({
-		action: 'request.registry.clearLocal'
-	});
-}
-
-export async function getUserSettings() {
-	const settings = await browser.runtime.sendMessage({
-		action: 'settings.get'
-	});
-
-	return settings.result;
-}
-
-export async function updateUserSettings(category: string, key: string, value: unknown) {
-	const settings = await browser.runtime.sendMessage({
-		action: 'settings.update',
-		payload: {
-			category,
-			key,
-			value,
-		}
-	});
-
-	return settings.result;
+export function updateUserSettings(category: string, key: string, value: unknown) {
+  browser.runtime.sendMessage({
+    action: 'settings.update',
+    payload: {
+      category,
+      key,
+      value,
+    },
+  });
 }
 
 export function undoLastAction() {

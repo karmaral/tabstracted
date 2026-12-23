@@ -4,11 +4,6 @@ export async function createHubTab(): Promise<Browser.tabs.Tab> {
   return tab;
 }
 
-export function isEmpty(obj: any): boolean {
-  for (const x in obj) return false;
-  return true;
-}
-
 export function GUID(): string {
   return crypto.randomUUID();
 }

@@ -16,6 +16,20 @@ Anything the user attaches to a workspace, group or tab.
   be matched, keep the note on the workspace, with the tab's title and URL.
 - Existing workspaces can get their guids on load, `version` is there for that.
 
+## Tab overview
+
+A summary of the window's tabs. Where it goes in the UI is still to be decided.
+
+- **How many tabs are open.** The sidebar already counts the current window's.
+- **Tabs not visited in a long time.** `tab.lastAccessed` has the time, and in
+  our tests Chrome kept it through a restart. The time should be a setting, a
+  couple of days by default.
+- **Duplicate tabs.** Same URL, ignoring the `#hash`, like
+  [`match.ts`](../src/entrypoints/background/modules/match.ts) does. Decide
+  whether it looks at one window or all of them.
+
+Closing or suspending what it finds would be the natural next step.
+
 ## Workspaces
 
 - Open a workspace in the current window. What happens to the tabs already
